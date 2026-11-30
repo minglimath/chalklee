@@ -1,4 +1,5 @@
 import type { ImportFollowUp, ImportFollowUpItem, ImportProgress, ImportResult, PreparedImport } from "./types";
+import type { SplitRules } from "./splitRules";
 import type { WorkspaceFileNode } from "../contracts";
 import { conversionFailureText, conversionServiceProblem } from "./failure";
 import { externalAgentLabel } from "./externalAgent";
@@ -61,7 +62,7 @@ export type ConversionBatchAction = "stop" | "resume" | "proofread" | "skip-proo
 /** A figure's place on a PDF page, in pixels of the page image the conversion cropped it from. */
 export interface PdfFigureRegion { page: number; rect: { x: number; y: number; width: number; height: number }; sourceRegion?: [number, number, number, number] }
 /** `companions`: for a .tex original, the files it names, keyed by their path relative to its folder. */
-export type ConversionPreparationRequest = { requestId: string; sourcePath: string; data: ArrayBuffer; companions?: Record<string, Uint8Array> } | { requestId: string; cancel: true }
+export type ConversionPreparationRequest = { requestId: string; sourcePath: string; data: ArrayBuffer; companions?: Record<string, Uint8Array>; splitRules?: SplitRules } | { requestId: string; cancel: true }
   | { requestId: string; figures: { data: ArrayBuffer; regions: PdfFigureRegion[] } };
 /** `figures`: each region rendered again as a PNG data URL, in order; null where it would not be sharper. */
 export type ConversionPreparationReply = { requestId: string; message?: string; input?: PreparedImport; figures?: (string | null)[]; error?: string };

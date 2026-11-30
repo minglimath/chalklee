@@ -1,5 +1,6 @@
 import type { ChalkLeeBlockNode, ChalkLeePageAppearance } from "@chalklee/format";
 import type { WorkspaceFileNode } from "../contracts";
+import type { SplitRules } from "./splitRules";
 
 /** The service conversion and the assistant currently use (see aiProviders for the full list). */
 export interface AiSettings {
@@ -80,6 +81,8 @@ export interface PreparedImport {
   units: ImportUnit[];
   warnings: string[];
   mathType?: { total: number; native: number };
+  /** User-defined question-marker rules used by both splitting and export for this conversion. */
+  splitRules?: SplitRules;
 }
 
 export interface ImportProgress {

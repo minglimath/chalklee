@@ -15,6 +15,7 @@ import { runImportWithRecovery } from "../retry";
 import { conversionTranscriptText, removeSupersededCacheFiles, writeConversionRunRecord } from "../cacheStorage";
 import { AUTO_CONTINUE_LIMIT } from "../../../shared/conversion/tasks";
 import { importVisionImage } from "../visionImage";
+import { splitRulesForPrompt } from "../../../shared/conversion/splitRules";
 import { cropContextBitmap, cutCropEdges, importCropRect, pixelCropBox, type PixelBox } from "../crop";
 import { ImportPreviewHost, type AutonomousPreview } from "../previewHost";
 import { AUTONOMOUS_IMPORT_VERSION, assessAutonomousDraft, autonomousRevision, autonomousFigureImage, compileAutonomousDraft, newAutonomousDraft, type AutonomousDraft, type AutonomousFragment } from "./state";
@@ -343,7 +344,8 @@ async function runAutonomousImport(rootPath: string, input: PreparedImport, sign
   const editableInput = pdfReferences && proofreading ? { ...input, units: input.units.map(unit => ({ ...unit, nativeReferences: false })) } : undefined;
   const hasRefs = (value: any): boolean => Boolean(value && typeof value === "object" && (typeof value.ref === "string" || Object.values(value).some(hasRefs)));
   const startedAt = new Date().toISOString();
-  const systemPrompt = proofreading ? AUTONOMOUS_PROOFREAD_PROMPT : AUTONOMOUS_IMPORT_PROMPT;
+  const systemPrompt = (proofreading ? AUTONOMOUS_PROOFREAD_PROMPT : AUTONOMOUS_IMPORT_PROMPT)
+    + (input.splitRules ? `\n\n${splitRulesForPrompt(input.splitRules)}` : "");
   await writeFile(path.join(cacheDirectory, "agent-system-prompt.md"), systemPrompt, { mode: 0o600 });
   const template = makeDocument(session.title, input, path.relative(session.root, session.sourceFile).split(path.sep).join("/"));
   template.provenance!.sources[0].fileName = session.sourceName;

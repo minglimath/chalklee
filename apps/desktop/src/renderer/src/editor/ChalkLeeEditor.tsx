@@ -297,6 +297,7 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
   const [insertingImage, setInsertingImage] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingDocx, setExportingDocx] = useState(false);
+  const [exportingMd, setExportingMd] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [outputAction, setOutputAction] = useState<DocumentOutputAction | null>(null);
   const outputOptionsRef = useRef<DocumentOutputOptions | null>(null);
@@ -1504,6 +1505,20 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
     finally { setExportingDocx(false); }
   }, [editor, exportingDocx, exportingPdf, printing, filePath]);
 
+  const exportMarkdown = useCallback(async (options: DocumentOutputOptions) => {
+    if (!editor || exportingMd || exportingDocx || exportingPdf || printing) return;
+    setExportingMd(true);
+    setEditorNotice("正在生成 Markdown 文档…");
+    try {
+      await saveCompletionRef.current?.promise;
+      flushChalkLeePendingEditorDrafts(editor);
+      const { title, data } = await chalkLeeOutputArchive(editor, { ...archiveRef.current, document: chalkLeeWordDocument(archiveRef.current.document) }, filePath);
+      const result = await window.chalkLee.exportChalkLeeMd({ sourcePath: filePath, suggestedName: `${title}.md`, data, ...options });
+      setEditorNotice(result.canceled ? "已取消 Markdown 导出" : `Markdown 已导出：${fileNameFromPath(result.filePath)}（${result.imageCount} 张图片）`);
+    } catch (error) { setEditorNotice(`Markdown 导出失败：${errorMessage(error)}`); }
+    finally { setExportingMd(false); }
+  }, [editor, exportingMd, exportingDocx, exportingPdf, printing, filePath]);
+
   const waitForPrintLayout = useCallback(async () => {
     await nextPaint();
     const paper = paperRef.current;
@@ -2393,6 +2408,7 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
           setOutputAction(null);
           if (outputAction === "print") void printDocument(options);
           else if (outputAction === "docx") void exportDocx(options);
+          else if (outputAction === "md") void exportMarkdown(options);
           else void exportPdf(options);
         }} /> : null}
       {active && editor && questionContext && !selectedPaperElement && inspector.host && inspector.propertiesVisible ? createPortal(
@@ -2462,12 +2478,12 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
               }
             }} />
           <AppSelect className="chalklee-export-select" value="" label="导出" placeholder="导出" menuWidth="fit"
-            disabled={!editor || exportingPdf || exportingDocx || printing}
-            title={exportingPdf || exportingDocx ? "生成中" : "导出"}
+            disabled={!editor || exportingPdf || exportingDocx || exportingMd || printing}
+            title={exportingPdf || exportingDocx || exportingMd ? "生成中" : "导出"}
             triggerIcon={<FileDown size={15} />}
-            options={[{ value: "pdf", label: "PDF 文档" }, { value: "docx", label: "Word 文档（.docx）" }]}
-            onChange={format => setOutputAction(format === "docx" ? "docx" : "pdf")} />
-          <button type="button" className="chalklee-print-button" disabled={!editor || exportingPdf || exportingDocx || printing} title="打印（⌘/Ctrl + P）" onClick={() => setOutputAction("print")}><Printer size={15} /><span>打印</span></button>
+            options={[{ value: "pdf", label: "PDF 文档" }, { value: "docx", label: "Word 文档（.docx）" }, { value: "md", label: "Markdown（.md）" }]}
+            onChange={format => setOutputAction(format === "docx" ? "docx" : format === "md" ? "md" : "pdf")} />
+          <button type="button" className="chalklee-print-button" disabled={!editor || exportingPdf || exportingDocx || exportingMd || printing} title="打印（⌘/Ctrl + P）" onClick={() => setOutputAction("print")}><Printer size={15} /><span>打印</span></button>
         </div>
         <div className="chalklee-toolbar-group chalklee-toolbar-history-group">
           <i className="chalklee-toolbar-separator" aria-hidden="true" />

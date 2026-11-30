@@ -2,6 +2,7 @@ import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { importAppearance } from "../../../shared/conversion/importDocument";
 import type { PreparedImport } from "../../../shared/conversion/types";
+import type { SplitRules } from "../../../shared/conversion/splitRules";
 import { extractPdfFigures } from "./pdfImages";
 import { extractPdfNativeText, pdfNativeGeometry } from "./pdfNativeText";
 import { importPdfPageImageScale, importPdfPageSize, pdfTextLayerThin } from "../../../shared/conversion/pdfPage";
@@ -16,10 +17,10 @@ import { prepareStructuredImport, prepareWordImport, type ImportWordImage } from
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-export async function prepareImport(sourcePath: string, data: ArrayBuffer, signal: AbortSignal, progress: (message: string) => void, companions?: Record<string, Uint8Array>): Promise<PreparedImport> {
+export async function prepareImport(sourcePath: string, data: ArrayBuffer, signal: AbortSignal, progress: (message: string) => void, companions?: Record<string, Uint8Array>, splitRules?: SplitRules): Promise<PreparedImport> {
   if (data.byteLength > 100 * 1024 * 1024) throw new Error("单篇转换目前支持最大 100 MB 的文档，请先拆分原稿。");
   const sourceHash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data))).map(byte => byte.toString(16).padStart(2, "0")).join("");
-  const result: PreparedImport = { sourcePath, sourceHash, page: importAppearance().page, units: [], warnings: [] };
+  const result: PreparedImport = { sourcePath, sourceHash, page: importAppearance().page, units: [], warnings: [], ...(splitRules ? { splitRules } : {}) };
   const check = () => signal.throwIfAborted();
   if (/\.pdf$/i.test(sourcePath)) {
     const task = getDocument({ data: data.slice(0) });

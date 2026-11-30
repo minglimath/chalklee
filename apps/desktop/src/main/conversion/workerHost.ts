@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { readConversionSource } from "./originals";
 import { readLatexCompanions } from "./latexCompanions";
+import { readSplitRules } from "../workspace/splitRules";
 import type { PreparedImport } from "../../shared/conversion/types";
 import type { ConversionPreparationReply, ConversionTask, PdfFigureRegion } from "../../shared/conversion/tasks";
 
@@ -64,6 +65,7 @@ export class ConversionWorkerHost {
     const { path: sourceFile, bytes: source } = await readConversionSource(task.workspaceRoot, task.snapshot.path, task.sourceHash);
     signal.throwIfAborted();
     const companions = /\.tex$/i.test(sourceFile) ? await readLatexCompanions(task.workspaceRoot, sourceFile, new Uint8Array(source.data)) : undefined;
+    const splitRules = await readSplitRules(task.workspaceRoot);
     signal.throwIfAborted();
     const requestId = `${task.id}:${task.attempt}:${randomUUID()}`;
     const worker = this.window;
@@ -79,7 +81,7 @@ export class ConversionWorkerHost {
         reject: error => { cleanup(); reject(error); }, progress
       });
       signal.addEventListener("abort", abort, { once: true });
-      try { worker.webContents.send("conversion-worker:request", { requestId, sourcePath: sourceFile, data: source.data, ...(companions ? { companions } : {}) }); }
+      try { worker.webContents.send("conversion-worker:request", { requestId, sourcePath: sourceFile, data: source.data, splitRules, ...(companions ? { companions } : {}) }); }
       catch (error) { cleanup(); reject(error); }
     });
   }

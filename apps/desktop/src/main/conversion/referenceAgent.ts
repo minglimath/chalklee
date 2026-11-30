@@ -10,6 +10,7 @@ import { assessAutonomousDraft, autonomousFragmentBlocks, autonomousIssueId, com
 import { referenceSourceEntries as sourceEntries, collectSourceRefs as collectRefs, sourceLayoutLabels, assemblyProgress, damagedContentIssues, keptConcerns, structureConcerns } from "./referenceDraft";
 export { compileUnfinishedReferenceDraft, withOriginalParagraphs } from "./referenceDraft";
 import { importNumberedFirstOption, importPunctuatedQuestionStart } from "../../shared/conversion/questionAnchors";
+import { splitRulesForPrompt } from "../../shared/conversion/splitRules";
 import { settleReferenceDraft } from "./referenceFallback";
 import { runImportWithRecovery } from "./retry";
 import { appendSourceRevisions, SourceFragmentEditSchema, sourceImageHash, sourceRevisionChanges, workingReferenceInput } from "./referenceSources";
@@ -514,7 +515,9 @@ export async function draftWithReferences(options: {
   const [{ Agent }, streamFn] = await Promise.all([import("@earendil-works/pi-agent-core"), importReviewStream(credentials)]);
   signal.throwIfAborted();
   const agent = new Agent({
-    initialState: { model: importReviewModel(credentials), thinkingLevel: credentials.reasoningEffort ?? "off", systemPrompt: REFERENCE_AGENT_PROMPT + (options.preview ? "\n组题完成后直接 finish，程序自动校验完整成品的实际渲染。仅当 finish 返回具体排版问题时，用 preview_document 查看有关页面；不逐题预览、不额外抽查。" : ""), tools },
+    initialState: { model: importReviewModel(credentials), thinkingLevel: credentials.reasoningEffort ?? "off", systemPrompt: REFERENCE_AGENT_PROMPT
+      + (input.splitRules ? `\n\n${splitRulesForPrompt(input.splitRules)}` : "")
+      + (options.preview ? "\n组题完成后直接 finish，程序自动校验完整成品的实际渲染。仅当 finish 返回具体排版问题时，用 preview_document 查看有关页面；不逐题预览、不额外抽查。" : ""), tools },
     streamFn, toolExecution: "sequential",
     finishTurn: () => {
       rounds++;

@@ -913,3 +913,10 @@
   .settings-dialog, .settings-leave-layer, .settings-leave-dialog, .settings-flash { animation: none; }
   .settings-dialog *, .settings-dialog *::before, .settings-dialog *::after { transition-duration: .01ms !important; }
 }
+
+.settings-split-rules { width: var(--settings-general-control-width, 420px); display: grid; gap: 8px; }
+.settings-split-rules textarea { font-family: var(--cm-font-mono, ui-monospace, monospace); font-size: 12px; min-height: 180px; }
+.settings-split-rules-actions { display: flex; align-items: center; gap: 10px; }
+.settings-split-rules-actions button { padding: 5px 12px; border-radius: 6px; border: 1px solid var(--cm-ui-border); background: var(--cm-ui-surface-raised); color: var(--cm-ui-text); cursor: pointer; }
+.settings-split-rules-actions button:disabled { opacity: .5; cursor: default; }
+.settings-split-rules-actions span { font-size: 12px; color: var(--cm-ui-subtle); }

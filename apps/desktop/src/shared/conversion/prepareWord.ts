@@ -3,6 +3,7 @@ import type { ChalkLeeBlockNode, ChalkLeeCellContentBlock, ChalkLeeInlineNode, C
 import type { ImportImage, PreparedImport } from "./types";
 import { chunkWordSourceBlocks, joinWrappedLines, normalizeNumberedBlanks, preserveWordColumns, separateGluedQuestionNumbers, splitWordSourceBlocks, tidyWordInlines, wordAnalysisLabel, wordAnswerLabel, wordAnswerLineCount, wordAnswerLineSuffix, wordSourceEntries } from "./wordSource";
 import { expandWordAnswerSources } from "./answerText";
+import { compileSplitRules } from "./splitRules";
 import { parseWord, type WordAsset, type WordBlock, type WordCell, type WordDocument, type WordInline, type WordParagraph, type WordTable } from "@chalklee/word";
 
 const answerLabelLine = (content: ChalkLeeInlineNode[]) => {
@@ -220,15 +221,16 @@ export async function prepareStructuredImport(result: PreparedImport, document: 
     warnings.add("页眉、页脚保留在原稿中，转换后的正文请按需添加。");
   // Keep legacy DOC warnings as they also report content the reader could not recover.
   for (const warning of document.warnings) if (textSource || document.format === "doc" || /缺失|外链|公式|外部文档|脚注|尾注|图片格式|矢量图形|列表编号|中文编号|编号样式/.test(warning)) warnings.add(warning);
+  const compiledRules = compileSplitRules(result.splitRules);
   const originalBlocks = separateGluedQuestionNumbers(textSource ? content : joinWrappedLines(splitWordSourceBlocks(preserveWordColumns(content))));
-  const originalEntries = wordSourceEntries(originalBlocks);
+  const originalEntries = wordSourceEntries(originalBlocks, undefined, undefined, new Set(), compiledRules);
   const sourceRoles = Object.fromEntries(originalEntries.map(entry => [entry.ref, entry.role]));
   const sourceNumbers = Object.fromEntries(originalEntries.filter(entry => entry.questionNumber).map(entry => [entry.ref, entry.questionNumber!]));
   const sourceBlocks = expandWordAnswerSources(originalBlocks, (ref, number) => {
     sourceRoles[ref] = number ? "answer" : "heading";
     if (number) sourceNumbers[ref] = number; else delete sourceNumbers[ref];
   });
-  const entries = wordSourceEntries(sourceBlocks, sourceRoles, sourceNumbers);
+  const entries = wordSourceEntries(sourceBlocks, sourceRoles, sourceNumbers, new Set(), compiledRules);
   const roles = new Map(entries.map(entry => [entry.ref, entry.role]));
   const numbers = new Map(entries.filter(entry => entry.questionNumber).map(entry => [entry.ref, entry.questionNumber!]));
   for (const pending of chunkWordSourceBlocks(sourceBlocks)) {
