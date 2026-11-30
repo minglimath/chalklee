@@ -12,7 +12,9 @@ export function SplitRulesSettings() {
 
   useEffect(() => {
     let current = true;
-    window.chalkLee.getSplitRules().then(rules => { if (current) { setText(describe(rules)); setDirty(false); } })
+    const api = window.chalkLee;
+    if (typeof api.getSplitRules !== "function") { setText(describe(normalizeSplitRules(undefined))); return () => { current = false; }; }
+    api.getSplitRules().then(rules => { if (current) { setText(describe(rules)); setDirty(false); } })
       .catch(error => { if (current) setMessage(error instanceof Error ? error.message : "读取规则失败"); });
     return () => { current = false; };
   }, []);
@@ -20,6 +22,7 @@ export function SplitRulesSettings() {
   const save = async () => {
     try {
       const rules = normalizeSplitRules(JSON.parse(text));
+      if (typeof window.chalkLee.saveSplitRules !== "function") throw new Error("当前环境不支持保存规则");
       await window.chalkLee.saveSplitRules(rules);
       setText(describe(rules)); setDirty(false); setMessage("已保存，下次转换与导出即按此规则生效。");
     } catch (error) {
