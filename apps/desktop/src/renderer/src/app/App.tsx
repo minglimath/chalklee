@@ -229,6 +229,7 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
   const workspaceSnapshotRef = useRef(workspace);
   workspaceSnapshotRef.current = workspace;
   const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
+  const [settingsAnchor, setSettingsAnchor] = useState<string | undefined>();
   const [settingsAiSection, setSettingsAiSection] = useState<"search" | undefined>();
   const [settingsConversionGuide, setSettingsConversionGuide] = useState(false);
   const [appUpdate, setAppUpdate] = useState<AppUpdateState | null>(null);
@@ -1108,6 +1109,17 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
     const settings = await window.chalkLee.getAiSettings();
     if (!settings.ready) { setSettingsConversionGuide(true); setSettingsPage("ai"); return; }
     await window.chalkLee.startConversion(request);
+  }
+
+  /** Rule-based Markdown conversion beside the AI path; opens the new paper and says how many questions were cut. */
+  async function convertLocally(sourcePath: string) {
+    const result = await window.chalkLee.convertLocally({ sourcePath });
+    const file = await findWorkspaceFile(result.filePath);
+    if (workspace) setExpanded(current => new Set([...current, ...(findWorkspaceDirectoryTrail(workspace.root, file.path) ?? [])]));
+    openFile(file);
+    notify(result.questionCount
+      ? `本地转换完成，识别到 ${result.questionCount} 道题。`
+      : `本地转换完成，但没有识别到题目：${result.warnings[0] ?? "请检查切题规则。"}`);
   }
 
   /** The original's own tab, which its finished ChalkLee takes over; one with unsaved edits keeps its place. */
@@ -2031,6 +2043,7 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
     conversion: {
       count: node => conversionTargets(node, conversionTasks).start.length,
       onConvert: node => convertTargets(conversionTargets(node, conversionTasks)),
+      onLocalConvert: node => { void convertLocally(node.path).catch(error => notify(errorMessage(error))); },
       countEntries: nodes => workspace ? importedConversionTargets(workspace.root, nodes.map(node => node.path), conversionTasks)?.start.length ?? 0 : 0,
       onConvertEntries: nodes => { const targets = workspace && importedConversionTargets(workspace.root, nodes.map(node => node.path), conversionTasks); if (targets) convertTargets(targets); },
       onSetNeeded: (node, needed) => { void setOriginalConversionNeeded(node.path, needed).catch(error => notify(errorMessage(error))); }
@@ -2716,7 +2729,8 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
                     || Boolean(sourceResultFile && !sourceResultFile.unreadable)}
                   disabled={activeTab.loading || !activeTab.content || activeTab.stale || activeTab.missing} conversionModel={conversionModel} conversionModelId={conversionModelId}
                   onSetUpAgent={() => setSettingsPage("mcp")} onChooseModel={() => setSettingsPage("ai")}
-                  onStart={startConversion} onResume={resumeConversion} onStop={id => window.chalkLee.stopConversion(id)} onOpenResult={task => void openConversionTask(task, "result")}
+                  onStart={startConversion} onLocalConvert={path => convertLocally(path)} onEditRules={() => { setSettingsAnchor("general-split-rules"); setSettingsPage("general"); }}
+                  onResume={resumeConversion} onStop={id => window.chalkLee.stopConversion(id)} onOpenResult={task => void openConversionTask(task, "result")}
                   onProofread={proofreadConversion} onSkipProofread={skipProofread}
                   onOpenDocument={documentPath => { const file = workspaceIndex.byPath.get(documentPath); if (file) openFile(file); else notify("找不到转换后的文档，请刷新目录后重试"); }}
                   onCheckConnection={async () => externalConnectionOf(await window.chalkLee.getMcpSettings())}
@@ -2914,7 +2928,7 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
         state={previewState}
         controller={viewerController}
       /> : null}
-      {settingsPage ? <SettingsDialog initialPage={settingsPage} initialAiSection={settingsAiSection} conversionGuide={settingsConversionGuide} logoSrc={themedLogoSource}
+      {settingsPage ? <SettingsDialog initialPage={settingsPage} initialAnchor={settingsAnchor} initialAiSection={settingsAiSection} conversionGuide={settingsConversionGuide} logoSrc={themedLogoSource}
         updateState={appUpdate}
         onUpdateState={setAppUpdate}
         appearance={{
@@ -2923,7 +2937,7 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
           onMode: mode => setThemePreference(current => ({ ...current, mode })),
           onColor: color => setThemePreference(current => ({ ...current, color }))
         }}
-        onClose={() => { setSettingsPage(null); setSettingsAiSection(undefined); setSettingsConversionGuide(false); setAiSettingsRevision(value => value + 1); }} /> : null}
+        onClose={() => { setSettingsPage(null); setSettingsAnchor(undefined); setSettingsAiSection(undefined); setSettingsConversionGuide(false); setAiSettingsRevision(value => value + 1); }} /> : null}
       {whiteboardEntry ? (
         <Suspense fallback={<LoadingState label="正在打开讲解白板…" />}>
           <WhiteboardOverlay

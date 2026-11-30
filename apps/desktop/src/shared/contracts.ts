@@ -191,6 +191,17 @@ export type ExportChalkLeeMdResult =
   | { canceled: true }
   | { canceled: false; filePath: string; byteLength: number; imageCount: number };
 
+/** Local, rule-based conversion: no model call, Markdown only for now. */
+export interface LocalConvertRequest {
+  sourcePath: string;
+}
+
+export interface LocalConvertResult {
+  filePath: string;
+  questionCount: number;
+  warnings: string[];
+}
+
 export interface ChalkLeePluginApi {
   list(): Promise<InstalledPlugin[]>;
   /** Built-in plugins the teacher removed, which can be brought back. */
@@ -241,6 +252,8 @@ export interface ChalkLeeDesktopApi {
   answerCloseRequest(proceed: boolean): void;
   getConversionTasks(): Promise<ConversionTask[]>;
   startConversion(request: StartConversionRequest): Promise<ConversionTask>;
+  /** Converts a Markdown original with the workspace's custom split rules, without AI. */
+  convertLocally(request: LocalConvertRequest): Promise<LocalConvertResult>;
   stopConversion(id: string): Promise<void>;
   /** Stops, continues or decides proofreading for every task of one batch. */
   conversionBatch(batchId: string, action: ConversionBatchAction): Promise<void>;

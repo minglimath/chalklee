@@ -38,6 +38,7 @@ const api: ChalkLeeDesktopApi = {
   answerCloseRequest: proceed => ipcRenderer.send("app:close-answer", proceed),
   getConversionTasks: () => ipcRenderer.invoke("conversion:list"),
   startConversion: request => ipcRenderer.invoke("conversion:start", request),
+  convertLocally: request => ipcRenderer.invoke("chalklee:convert-local", request),
   stopConversion: id => ipcRenderer.invoke("conversion:stop", id),
   conversionBatch: (batchId, action) => ipcRenderer.invoke("conversion:batch", batchId, action),
   copyConversionInstruction: (sourcePath, resume = false) => ipcRenderer.invoke("conversion:copy-instruction", sourcePath, resume),

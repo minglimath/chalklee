@@ -44,6 +44,7 @@ export function installBrowserApi() {
     reportAgentEditorReply: reply => invoke("agent-editor:reply", reply, editorClientId),
     onAgentEditorRequest: listener => on("agent-editor:request", listener),
     getConversionTasks: () => invoke("conversion:list"), startConversion: request => invoke("conversion:start", request),
+    convertLocally: request => invoke("chalklee:convert-local", request),
     stopConversion: id => invoke("conversion:stop", id), conversionBatch: (batchId, action) => invoke("conversion:batch", batchId, action), resumeConversion: id => invoke("conversion:resume", id),
     proofreadConversion: id => invoke("conversion:proofread", id), skipProofread: id => invoke("conversion:skip-proofread", id),
     acknowledgeProofread: id => invoke("conversion:acknowledge-proofread", id),

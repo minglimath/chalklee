@@ -31,7 +31,7 @@ export function SplitRulesSettings() {
   };
 
   return <SettingsGroup title="试题切割标记">
-    <SettingsRow id="general-split-rules" label="识别规则（JSON）" description="正则中的 # 表示题号数字；规则同时作用于转换切题与 Markdown 导出。留空数组表示禁用该类识别。">
+    <SettingsRow id="general-split-rules" label="识别规则（JSON）" description="正则中的 # 表示题号数字；规则同时作用于本地转换、AI 转换切题与 Markdown 导出。留空数组表示禁用该类识别。">
       <div className="settings-split-rules">
         <textarea className="settings-input settings-textarea" aria-label="试题切割规则" value={text} spellCheck={false}
           onChange={event => { setText(event.target.value); setDirty(true); setMessage(""); }} />

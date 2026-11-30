@@ -40,6 +40,8 @@ export interface WorkspaceTreeConversion {
   /** How many originals here still need converting; the item shows only when some do. */
   count(node: WorkspaceNode): number;
   onConvert(node: WorkspaceNode): void;
+  /** Local rule-based conversion of a single Markdown original, without AI. */
+  onLocalConvert?(file: WorkspaceFileNode): void;
   /** The same for several selected entries together, counted like a folder. */
   countEntries?(nodes: WorkspaceNode[]): number;
   onConvertEntries?(nodes: WorkspaceNode[]): void;
@@ -75,6 +77,10 @@ export function workspaceContextMenuItems({ root, node, canManage = true, naming
   const converting = canManage && conversion && (node.kind === "directory" || node.extension !== "chalklee") ? conversion.count(node) : 0;
   if (converting) contextItems.push({ value: "convert", label: node.kind === "file" ? isMarkdownKind(node.extension) ? "转换为 ChalkLee" : "用 ChalkLee AI 转换" : `转换原稿（${converting} 份）`, icon: <FileOutput size={14} />,
     disabled: editing, onSelect: () => conversion!.onConvert(node) });
+  if (canManage && node.kind === "file" && isMarkdownKind(node.extension) && conversion?.onLocalConvert) {
+    contextItems.push({ value: "convert-local", label: "本地转换（自定义规则）", icon: <FileOutput size={14} />,
+      disabled: editing, onSelect: () => conversion.onLocalConvert!(node) });
+  }
   // An original without a ChalkLee can be kept for reading, like a textbook, and brought back later.
   if (canManage && conversion?.onSetNeeded && node.kind === "file" && canSkipConversion(node.extension) && !node.convertedTo?.length && !node.earlierConversions?.length) {
     const needed = !!node.noConversion;

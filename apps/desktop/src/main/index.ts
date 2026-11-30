@@ -1,18 +1,24 @@
 import { assertNotChalkLeeOriginal, availableExportPath, availablePdfExportPath, safeExportName, validatedPdfPage } from "./workspace/pdfExport";
 import { renderChalkLeeDocx } from "./workspace/docxExport";
 import { createChalkLeeMarkdown } from "../shared/document/mdExport";
+import { createEmptyChalkLeeDocument } from "../shared/document/newDocument";
 import { DEFAULT_SPLIT_RULES } from "../shared/conversion/splitRules";
+import { convertMarkdownToBlocks } from "../shared/conversion/localConvert";
+import { validatedImportArchive } from "../shared/conversion/importDocument";
+import { insertAgentBlocks } from "../shared/agent/documentEditing";
+import { workspaceEntryName } from "../shared/workspace/names";
+import { readMarkdownSource } from "../shared/markdown/source";
 import { readSplitRules, writeSplitRules } from "./workspace/splitRules";
 import { readQuestionWhiteboard, readWhiteboardBlob, relocateQuestionWhiteboards, saveWhiteboardBlob, writeQuestionWhiteboard } from "./workspace/whiteboard";
 import { exportWhiteboardPdfFile, exportWhiteboardPngFile } from "./workspace/whiteboardExport";
 import { readWorkspaceDocumentIdentity } from "./conversion/workspaceLinks";
 import type { WhiteboardData, WhiteboardExportPdfRequest, WhiteboardExportPngRequest } from "../shared/whiteboard/types";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
-import { randomUUID, randomBytes } from "node:crypto";
+import { createHash, randomUUID, randomBytes } from "node:crypto";
 import path from "node:path";
 import os from "node:os";
 import { app, BrowserWindow, clipboard, ClipboardItem as ElectronClipboardItem, crashReporter, dialog, ipcMain, net, protocol, session, shell } from "electron";
-import type { ExportChalkLeeDocxRequest, ExportChalkLeeMdRequest, ExportChalkLeePdfRequest, WindowControlState, WorkspaceChange, WorkspaceChangeKind, WorkspaceSnapshot, WorkspaceFileMutation } from "../shared/contracts";
+import type { ExportChalkLeeDocxRequest, ExportChalkLeeMdRequest, ExportChalkLeePdfRequest, LocalConvertRequest, LocalConvertResult, WindowControlState, WorkspaceChange, WorkspaceChangeKind, WorkspaceSnapshot, WorkspaceFileMutation } from "../shared/contracts";
 import { ApplicationWriteTracker } from "./workspace/applicationWrites";
 import { hideExistingWorkspaceStorage } from "./workspace/storage";
 import { resolveSystemDocumentTarget, systemDocumentPaths, SystemDocumentQueue } from "./workspace/systemDocuments";
@@ -67,6 +73,7 @@ import { setConversionTagStore } from "./conversion/tagging";
 import type { QuestionContentChange, QuestionContentNode, QuestionContentSaveResult } from "../shared/questionBank/contentEdit";
 import { normalizeQuestionAttributePatch, questionPaperName, saveQuestionCopies, type QuestionAttributeChange, type QuestionAttributeSaveResult, type QuestionAttributeUndoResult } from "../shared/questionBank/search";
 import { AgentWorkspaceService } from "./agent/workspace";
+import { agentContentBlocks } from "./agent/content";
 import { renderChalkLeePdf, renderChalkLeePreview, renderSourcePages } from "./conversion/externalSession";
 import { AssistantMemory } from "./agent/assistant/memory";
 import { LayoutLibrary } from "./settings/layouts";
@@ -1428,6 +1435,58 @@ function registerIpc(): void {
     }
     await writeFileAtomically(destination, bytes);
     return { canceled: false, filePath: destination, byteLength: bytes.byteLength, imageCount: exported.assets.length } as const;
+  });
+
+  // Local conversion keeps the AI path untouched: the same workspace rules drive a
+  // deterministic Markdown parser and write a normal ChalkLee archive, no model call.
+  handleDesktop("chalklee:convert-local", async (_event, request: LocalConvertRequest): Promise<LocalConvertResult> => {
+    if (!workspaceRoot) throw new Error("尚未打开工作区。");
+    const root = workspaceRoot;
+    const entry = await resolveWorkspaceEntry(root, request.sourcePath);
+    if (entry.kind !== "file" || !isMarkdownKind(documentKind(entry.path) ?? "")) throw new Error("本地规则转换目前只支持 Markdown（.md / .markdown）文件。");
+    const bytes = await readFile(entry.path);
+    const rules = await readSplitRules(root);
+    const converted = convertMarkdownToBlocks(readMarkdownSource(bytes), rules);
+    const base = path.basename(entry.path).replace(/\.(md|markdown)$/i, "") || "本地转换";
+
+    let document = createEmptyChalkLeeDocument(converted.title || base);
+    for (let index = 0; index < converted.blocks.length; index += 180) {
+      const nodes = agentContentBlocks(converted.blocks.slice(index, index + 180));
+      document = insertAgentBlocks(document, nodes, { at: "end" });
+    }
+    document = {
+      ...document,
+      provenance: {
+        method: "import",
+        sources: [{
+          id: `source_${randomUUID()}`,
+          type: "markdown",
+          fileName: path.basename(entry.path),
+          relativePath: entry.relativePath.split(path.sep).join("/"),
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+          coverage: "whole"
+        }]
+      }
+    };
+
+    const archive = await validatedImportArchive(document, []);
+    const requested = `${base}（本地规则）`;
+    let name = workspaceEntryName(requested, "chalklee");
+    for (let attempt = 0; attempt < 1000; attempt++) {
+      const candidate = workspaceEntryName(`${requested}${attempt ? `（${attempt + 1}）` : ""}`, "chalklee");
+      const target = path.join(path.dirname(entry.path), candidate);
+      try { await stat(target); }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        name = candidate;
+        break;
+      }
+      if (attempt === 999) throw new Error("同名文件过多，请调整文件名后重试。");
+    }
+    const created = await createWorkspaceChalkLee(root, path.dirname(entry.path), name, Uint8Array.from(archive).buffer);
+    if (workspaceRoot !== root) throw new Error("工作区已切换，请重新转换。");
+    publishWorkspaceChange(created.path, "added");
+    return { filePath: created.path, questionCount: converted.questionCount, warnings: converted.warnings };
   });
 
   handleDesktop("split-rules:get", async () => workspaceRoot ? readSplitRules(workspaceRoot) : DEFAULT_SPLIT_RULES);
