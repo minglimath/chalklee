@@ -35,6 +35,9 @@ interface QuestionDraft {
   analysis: string[];
 }
 
+/** Provenance label written on archives produced by the local rule converter. */
+export const LOCAL_RULE_SOURCE_LABEL = "本地规则识别";
+
 export interface LocalConversionResult {
   /** Title from the first level-one heading, when there is one. */
   title: string;

@@ -1140,3 +1140,36 @@
   break-before: avoid;
 }
 .chalklee-paper .chalklee-editor-content [data-frame-room="true"]:has(> [data-pagination-keep-together="true"]) { break-inside: avoid; }
+
+/* Local rule recognition marker: every structured question is visible at a glance and lights up on hover. */
+.chalklee-editor-pane[data-local-recognized="true"] .chalklee-question-object {
+  outline: 2px solid var(--cm-blue, #2f6fed);
+  outline-offset: 3px;
+  border-radius: 8px;
+  background-clip: padding-box;
+  transition: outline-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+.chalklee-editor-pane[data-local-recognized="true"] .chalklee-question-object::after {
+  content: "已识别题目";
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  z-index: 2;
+  padding: 0 7px;
+  border: 1px solid var(--cm-blue, #2f6fed);
+  border-radius: 999px;
+  background: var(--cm-blue-soft, #edf4ff);
+  color: var(--cm-blue-dark, #174ea6);
+  font: 600 10px/16px var(--cm-font-family, inherit);
+  letter-spacing: .02em;
+  pointer-events: none;
+}
+.chalklee-editor-pane[data-local-recognized="true"] .chalklee-question-object:hover,
+.chalklee-editor-pane[data-local-recognized="true"] .chalklee-question-object:focus-within {
+  outline-color: var(--cm-brand-blue, #174ea6);
+  background-color: var(--cm-blue-soft, #edf4ff);
+  box-shadow: 0 6px 18px rgb(var(--cm-theme-shadow-rgb, 20 40 80) / .16);
+}
+@media print {
+  .chalklee-editor-pane[data-local-recognized="true"] .chalklee-question-object::after { display: none; }
+}

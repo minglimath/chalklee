@@ -40,6 +40,8 @@ import { useLocalFontFamilies } from "./localFonts";
 import { CHALKLEE_AUTO_SAVE_EVENT, readChalkLeeAutoSavePreference, writeChalkLeeAutoSavePreference } from "./autoSave";
 import { CHALKLEE_ACTIVE_QUESTION_EVENT, CHALKLEE_REVEAL_QUESTION_EVENT, findChalkLeeQuestionContext } from "./editorContext";
 import { useChalkLeeInspector } from "./inspectorContext";
+import { chalkLeeQuestionStats } from "../../../shared/document/questionStats";
+import { LOCAL_RULE_SOURCE_LABEL } from "../../../shared/conversion/localConvert";
 import { trackChalkLeeQuestionSelection } from "./questionSelection";
 import { chalkLeePageSettingsTransaction, type ChalkLeePagePatch } from "./pageSettings";
 import { presentChalkLeePaper } from "./presentation";
@@ -594,6 +596,9 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
   }, [designCss, designScope, editor]);
 
   const editorDoc = editor?.state.doc;
+  const questionStats = useMemo(() => chalkLeeQuestionStats(editorDoc), [editorDoc]);
+  const localRecognized = useMemo(() => archive.document.provenance?.sources?.some(source => source.label === LOCAL_RULE_SOURCE_LABEL) ?? false,
+    [archive.document.provenance]);
   const questionContext = useMemo(() => active && editorDoc && selectedQuestionId
     ? findChalkLeeQuestionContext(editorDoc, selectedQuestionId) : null, [active, editorDoc, selectedQuestionId]);
   const questionId = questionContext?.id ?? null;
@@ -691,8 +696,8 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
     if (!editor || !active) return;
     inspector.updateTarget({ owner: editor.view.dom, filePath, questionId: inspectedQuestionId, questionLabel: inspectedQuestionId ? questionContext?.label ?? null : null, boxId,
       paperElement: selectedPaperElement, pointedAt: questionId ? null : pointedAt, page: pageAppearance, changePage,
-      paperElements, changePaperElements, paper: paperSettings, paperLead, documentTags: archive.document.metadata.tags, changePaper });
-  }, [active, editor, filePath, inspectedQuestionId, questionId, questionContext?.label, boxId, selectedPaperElement, pointedAt, pageAppearance, changePage, paperElements, changePaperElements, paperSettings, paperLead, archive.document.metadata.tags, changePaper, inspector.updateTarget]);
+      paperElements, changePaperElements, paper: paperSettings, paperLead, documentTags: archive.document.metadata.tags, questionStats, changePaper });
+  }, [active, editor, filePath, inspectedQuestionId, questionId, questionContext?.label, boxId, selectedPaperElement, pointedAt, pageAppearance, changePage, paperElements, changePaperElements, paperSettings, paperLead, archive.document.metadata.tags, questionStats, changePaper, inspector.updateTarget]);
 
   useEffect(() => {
     if (!editor || !active) return;
@@ -2399,7 +2404,7 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
   );
   const noticeHasError = Boolean(editorNotice && /(?:失败|失效|未插入|无法|错误|未记录)/.test(editorNotice));
   return (
-    <section className="chalklee-editor-pane">
+    <section className="chalklee-editor-pane" data-local-recognized={localRecognized ? "true" : undefined}>
       {outputAction ? <DocumentOutputDialog action={outputAction}
         initialOptions={outputOptionsRef.current ?? { answers: showAnswers, analysis: showAnalysis, solutionPlacement: "after-question" }}
         note={outputAction === "docx" && editor && chalkLeeWordLeavesOutLook(editor.state.doc.attrs) ? "Word 只保留内容和基础样式，完整外观请导出 PDF。" : null}

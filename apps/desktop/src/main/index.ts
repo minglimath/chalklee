@@ -3,7 +3,7 @@ import { renderChalkLeeDocx } from "./workspace/docxExport";
 import { createChalkLeeMarkdown } from "../shared/document/mdExport";
 import { createEmptyChalkLeeDocument } from "../shared/document/newDocument";
 import { DEFAULT_SPLIT_RULES } from "../shared/conversion/splitRules";
-import { convertMarkdownToBlocks } from "../shared/conversion/localConvert";
+import { convertMarkdownToBlocks, LOCAL_RULE_SOURCE_LABEL } from "../shared/conversion/localConvert";
 import { validatedImportArchive } from "../shared/conversion/importDocument";
 import { insertAgentBlocks } from "../shared/agent/documentEditing";
 import { workspaceEntryName } from "../shared/workspace/names";
@@ -1464,7 +1464,8 @@ function registerIpc(): void {
           fileName: path.basename(entry.path),
           relativePath: entry.relativePath.split(path.sep).join("/"),
           sha256: createHash("sha256").update(bytes).digest("hex"),
-          coverage: "whole"
+          coverage: "whole",
+          label: LOCAL_RULE_SOURCE_LABEL
         }]
       }
     };
