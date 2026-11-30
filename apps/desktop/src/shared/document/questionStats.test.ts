@@ -34,4 +34,21 @@ describe("chalkLeeQuestionStats", () => {
     const stats = chalkLeeQuestionStats({ type: "doc", content: [question({ type: "questionAnswer", content: [{ type: "blockMath", attrs: { latex: "x>3" } }] })] });
     expect(stats.withAnswer).toBe(1);
   });
+
+  it("counts the same on a live ProseMirror node (NodeType object + Fragment children)", () => {
+    // editor.state.doc exposes `type` as a NodeType ({ name }) and `content` as a
+    // Fragment ({ content: Node[] }), not the plain JSON shape used above.
+    const pm = (name: string, content: unknown[] = [], text?: string): Record<string, unknown> => ({
+      type: { name },
+      content: { content },
+      ...(text === undefined ? {} : { text })
+    });
+    const p = (text: string) => pm("paragraph", [], text);
+    const region = (name: string, text: string) => pm(name, [p(text)]);
+    const doc = pm("doc", [
+      pm("question", [pm("questionStem", [p("题干")]), region("questionAnswer", "B"), region("questionAnalysis", "解析")]),
+      pm("question", [pm("questionStem", [p("题干")])])
+    ]);
+    expect(chalkLeeQuestionStats(doc)).toEqual({ total: 2, withAnswer: 1, withAnalysis: 1, withoutAnswer: 1, withoutAnalysis: 1 });
+  });
 });
