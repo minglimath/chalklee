@@ -1141,35 +1141,27 @@
 }
 .chalklee-paper .chalklee-editor-content [data-frame-room="true"]:has(> [data-pagination-keep-together="true"]) { break-inside: avoid; }
 
-/* Local rule recognition marker: every structured question is visible at a glance and lights up on hover. */
-.chalklee-editor-pane[data-local-recognized="true"] .chalklee-question-object {
-  outline: 2px solid var(--cm-blue, #2f6fed);
-  outline-offset: 3px;
-  border-radius: 8px;
+/* Local rule recognition: alternating paper stripes mark every structured question.
+   The stripe is applied to the question wrapper so page gaps and measured spacing stay untouched. */
+.chalklee-editor-pane[data-local-recognized="true"] .chalklee-editor-content :is(.node-question, .node-questionGroup) > .chalklee-question-object {
+  border-radius: 4px;
   background-clip: padding-box;
-  transition: outline-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
 }
-.chalklee-editor-pane[data-local-recognized="true"] .chalklee-question-object::after {
-  content: "已识别题目";
-  position: absolute;
-  top: -10px;
-  right: 8px;
-  z-index: 2;
-  padding: 0 7px;
-  border: 1px solid var(--cm-blue, #2f6fed);
-  border-radius: 999px;
-  background: var(--cm-blue-soft, #edf4ff);
-  color: var(--cm-blue-dark, #174ea6);
-  font: 600 10px/16px var(--cm-font-family, inherit);
-  letter-spacing: .02em;
-  pointer-events: none;
+.chalklee-editor-pane[data-local-recognized="true"] .chalklee-editor-content :is(.node-question, .node-questionGroup):nth-child(odd of .node-question, .node-questionGroup) > .chalklee-question-object {
+  background-color: color-mix(in srgb, var(--cm-ui-heading) 4%, transparent);
 }
-.chalklee-editor-pane[data-local-recognized="true"] .chalklee-question-object:hover,
-.chalklee-editor-pane[data-local-recognized="true"] .chalklee-question-object:focus-within {
-  outline-color: var(--cm-brand-blue, #174ea6);
-  background-color: var(--cm-blue-soft, #edf4ff);
-  box-shadow: 0 6px 18px rgb(var(--cm-theme-shadow-rgb, 20 40 80) / .16);
+.chalklee-editor-pane[data-local-recognized="true"] .chalklee-editor-content :is(.node-question, .node-questionGroup):nth-child(even of .node-question, .node-questionGroup) > .chalklee-question-object {
+  background-color: color-mix(in srgb, var(--cm-ui-heading) 9%, transparent);
+}
+.chalklee-editor-pane[data-local-recognized="true"] .chalklee-editor-content :is(.node-question, .node-questionGroup) > .chalklee-question-object:hover,
+.chalklee-editor-pane[data-local-recognized="true"] .chalklee-editor-content :is(.node-question, .node-questionGroup) > .chalklee-question-object:focus-within {
+  background-color: color-mix(in srgb, var(--cm-ui-heading) 14%, transparent);
+  box-shadow: inset 3px 0 0 var(--cm-theme-accent);
 }
 @media print {
-  .chalklee-editor-pane[data-local-recognized="true"] .chalklee-question-object::after { display: none; }
+  .chalklee-editor-pane[data-local-recognized="true"] .chalklee-editor-content :is(.node-question, .node-questionGroup) > .chalklee-question-object {
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
 }

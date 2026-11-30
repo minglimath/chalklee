@@ -3045,6 +3045,16 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
         <div ref={scrollbarYRef} className="chalklee-overlay-scrollbar chalklee-overlay-scrollbar-y" aria-hidden="true" />
         <div ref={scrollbarXRef} className="chalklee-overlay-scrollbar chalklee-overlay-scrollbar-x" aria-hidden="true" />
       </div>
+      {editor ? <div className="chalklee-editor-question-stats-bar" role="status" aria-live="polite">
+        <span className="chalklee-editor-question-stats-label">试题识别</span>
+        <span><strong>{questionStats.total}</strong> 道</span>
+        <span className="chalklee-editor-question-stats-sep" aria-hidden="true" />
+        <span>有答案 <strong className="is-ok">{questionStats.withAnswer}</strong></span>
+        <span>有解析 <strong className="is-ok">{questionStats.withAnalysis}</strong></span>
+        <span>无答案 <strong className={questionStats.withoutAnswer ? "is-warn" : undefined}>{questionStats.withoutAnswer}</strong></span>
+        <span>无解析 <strong className={questionStats.withoutAnalysis ? "is-warn" : undefined}>{questionStats.withoutAnalysis}</strong></span>
+        {localRecognized ? <span className="chalklee-editor-question-stats-hint">已识别题目以交替底纹标出</span> : null}
+      </div> : null}
     </section>
   );
 });
