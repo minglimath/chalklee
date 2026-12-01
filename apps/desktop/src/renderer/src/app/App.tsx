@@ -1199,7 +1199,9 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
     return {
       state: converting ? "converting" : result ? "converted" : "idle",
       convert: modifiedAt => void startConversion({ sourcePath: tab.file.path, expectedModifiedAt: modifiedAt ?? file?.modifiedAt ?? undefined, priority: true }).catch(error => notify(errorMessage(error))),
-      openResult: () => { if (result) openFile(result); else notify("找不到转换后的文档，请刷新目录后重试"); }
+      openResult: () => { if (result) openFile(result); else notify("找不到转换后的文档，请刷新目录后重试"); },
+      // The note's own lines become the sample, so the teacher only has to say how it should be cut.
+      draftRules: () => { if (!conversionModel) { setSettingsPage("ai"); return; } setDraftingRules({ path: tab.file.path, modifiedAt: file?.modifiedAt }); }
     };
   }
 
