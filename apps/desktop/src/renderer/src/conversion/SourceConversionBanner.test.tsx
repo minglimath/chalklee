@@ -42,10 +42,10 @@ describe("source conversion banner", () => {
     const md = { ...file, extension: "md" as const, path: "/w/讲义.md", name: "讲义.md" };
     const callbacks = { ...handlers(), onLocalConvert: vi.fn(async () => {}), onEditRules: vi.fn() };
     render(undefined, callbacks, md);
-    expect(labels()).toEqual(["切题规则", "本地转换（规则）", "交给外部 AI 应用", "用 ChalkLee AI 转换"]);
+    expect(labels()).toEqual(["切题方案", "本地转换（规则）", "交给外部 AI 应用", "用 ChalkLee AI 转换"]);
     await press("本地转换（规则）");
     expect(callbacks.onLocalConvert).toHaveBeenCalledWith(md.path);
-    await act(async () => button("切题规则")!.click());
+    await act(async () => button("切题方案")!.click());
     expect(callbacks.onEditRules).toHaveBeenCalled();
     expect(callbacks.onStart).not.toHaveBeenCalled();
   });

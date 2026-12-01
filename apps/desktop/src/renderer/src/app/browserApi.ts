@@ -55,6 +55,12 @@ export function installBrowserApi() {
     dismissConversionTasks: workspaceRoot => invoke("conversion:dismiss", workspaceRoot), openConversionTask: (id, target) => invoke("conversion:open", id, target),
     onConversionTasks: listener => on("conversion:changed", listener), onConversionReveal: () => () => {},
     onConversionPreparation: () => () => {}, reportConversionPreparation: () => {}, conversionPreparationReady: () => {},
+    // The browser editor converts nothing, so it downloads nothing for a conversion.
+    fetchRemoteImage: async () => ({ ok: false, reason: "浏览器编辑器中不能下载网络图片。" }),
+    redrawImage: desktopOnly,
+    redrawEngine: desktopOnly,
+    redrawImageLocally: desktopOnly,
+    openRedrawTexFolder: desktopOnly,
     // The browser asks before leaving a page with unsaved edits by itself.
     reportUnsavedChanges: () => {}, onCloseRequest: () => () => {}, answerCloseRequest: () => {},
     getAiSettings: () => invoke("ai:settings"),
@@ -87,6 +93,8 @@ export function installBrowserApi() {
     createDirectory: (directory, name) => invoke("workspace:create-directory", directory, name), chooseChalkLeeImage: () => invoke("chalklee:choose-image"),
     exportChalkLeePdf: request => invoke("chalklee:export-pdf", request), exportChalkLeeDocx: request => invoke("chalklee:export-docx", request),
     exportChalkLeeMd: request => invoke("chalklee:export-md", request), getSplitRules: () => invoke("split-rules:get"), saveSplitRules: rules => invoke("split-rules:save", rules),
+    getSplitSchemes: () => invoke("split-schemes:list"), saveSplitSchemes: set => invoke("split-schemes:save", set), activateSplitScheme: id => invoke("split-schemes:activate", id),
+    exportSplitScheme: schemeId => invoke("split-schemes:export", schemeId), importSplitSchemes: () => invoke("split-schemes:import"),
     readWhiteboard: (filePath, documentId, questionId) => invoke("whiteboard:read", filePath, documentId, questionId),
     writeWhiteboard: (filePath, data) => invoke("whiteboard:write", filePath, data),
     exportWhiteboardPng: request => invoke("whiteboard:export-png", request),

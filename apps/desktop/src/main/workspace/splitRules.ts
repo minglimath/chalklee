@@ -6,19 +6,24 @@ import { DEFAULT_SPLIT_RULES, normalizeSplitRules, type SplitRules } from "../..
 /** Rules live beside the app data in the workspace, editable by the teacher. */
 export const splitRulesPath = (root: string) => path.join(root, ".chalklee", "切题规则.json");
 
-export async function readSplitRules(root: string): Promise<SplitRules> {
+/** The saved rules, or undefined when this workspace never saved any: the caller then picks the built-ins. */
+export async function readSavedSplitRules(root: string): Promise<SplitRules | undefined> {
   try {
     const data = await readFile(splitRulesPath(root), "utf8");
     return normalizeSplitRules(JSON.parse(data));
   } catch {
-    return {
-      ...DEFAULT_SPLIT_RULES,
-      questionPrefixes: [...DEFAULT_SPLIT_RULES.questionPrefixes],
-      answerMarkers: [...DEFAULT_SPLIT_RULES.answerMarkers],
-      analysisMarkers: [...DEFAULT_SPLIT_RULES.analysisMarkers],
-      nonQuestionPatterns: [...DEFAULT_SPLIT_RULES.nonQuestionPatterns],
-    };
+    return undefined;
   }
+}
+
+export async function readSplitRules(root: string): Promise<SplitRules> {
+  return await readSavedSplitRules(root) ?? {
+    ...DEFAULT_SPLIT_RULES,
+    questionPrefixes: [...DEFAULT_SPLIT_RULES.questionPrefixes],
+    answerMarkers: [...DEFAULT_SPLIT_RULES.answerMarkers],
+    analysisMarkers: [...DEFAULT_SPLIT_RULES.analysisMarkers],
+    nonQuestionPatterns: [...DEFAULT_SPLIT_RULES.nonQuestionPatterns],
+  };
 }
 
 async function writeFileAtomically(destination: string, data: Uint8Array): Promise<void> {

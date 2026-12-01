@@ -8,7 +8,7 @@ export function QuestionStatsPanel({ stats }: { stats?: ChalkLeeQuestionStats })
     <div className="chalklee-property-card question-stats-card">
       <div className="question-stats-total">
         <strong>{stats.total}</strong>
-        <span>{stats.total ? "道已识别试题" : "道试题；请检查切题规则"}</span>
+        <span>{stats.total ? "道已识别试题" : "道试题；请检查切题方案"}</span>
       </div>
       <div className="question-stats-grid">
         <div><span>有答案</span><strong className="is-ok">{stats.withAnswer}</strong></div>

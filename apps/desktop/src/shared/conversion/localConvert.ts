@@ -38,6 +38,26 @@ interface QuestionDraft {
 /** Provenance label written on archives produced by the local rule converter. */
 export const LOCAL_RULE_SOURCE_LABEL = "本地规则识别";
 
+/** The label to record, naming the scheme the conversion ran with. */
+export function localRuleSourceLabel(schemeName?: string): string {
+  const name = schemeName?.trim();
+  return name ? `${LOCAL_RULE_SOURCE_LABEL} · ${name}` : LOCAL_RULE_SOURCE_LABEL;
+}
+
+/**
+ * True for a label the local converter writes: the bare stem, or the stem followed by the scheme
+ * it used. Archives written before schemes existed carry the bare stem, so both must count.
+ */
+export function isLocalRuleSourceLabel(label?: string): boolean {
+  return label === LOCAL_RULE_SOURCE_LABEL || label?.startsWith(`${LOCAL_RULE_SOURCE_LABEL} ·`) === true;
+}
+
+/** The scheme name a local rule label carries, when it names one. */
+export function localRuleSchemeName(label?: string): string | undefined {
+  if (!label || !isLocalRuleSourceLabel(label)) return undefined;
+  return label.slice(LOCAL_RULE_SOURCE_LABEL.length).replace(/^\s*·\s*/, "").trim() || undefined;
+}
+
 export interface LocalConversionResult {
   /** Title from the first level-one heading, when there is one. */
   title: string;

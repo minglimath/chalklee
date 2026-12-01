@@ -54,9 +54,15 @@ export interface ConversionTask {
   batchId?: string;
   /** Keeps this conversion's recognition and progress apart from earlier conversions of the same original (testing). */
   cacheScope?: string;
+  /** The切题方案 this conversion follows; absent means the workspace's active one. */
+  ruleSchemeId?: string;
+  /** The scheme's name when it ran, so the record still says which standard was used after a rename. */
+  ruleSchemeName?: string;
 }
 /** `priority`: started from the original the person is looking at, so it runs before batch work still waiting. */
-export interface StartConversionRequest { sourcePath: string; expectedModifiedAt?: number; retryOf?: string; /** The ChalkLee to update with the result. */ into?: string; force?: boolean; priority?: boolean; /** Shared by the originals started together. */ batch?: string }
+export interface StartConversionRequest { sourcePath: string; expectedModifiedAt?: number; retryOf?: string; /** The ChalkLee to update with the result. */ into?: string; force?: boolean; priority?: boolean; /** Shared by the originals started together. */ batch?: string;
+  /** The切题方案 to convert with; absent means the workspace's active one. */
+  ruleSchemeId?: string }
 /** What the batch card does to every task of one batch at once. */
 export type ConversionBatchAction = "stop" | "resume" | "proofread" | "skip-proofread";
 /** A figure's place on a PDF page, in pixels of the page image the conversion cropped it from. */

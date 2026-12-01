@@ -152,7 +152,10 @@ export function startReferencePlan(input: PreparedImport, sourceName: string, cr
   if (source.length > PAGED_SOURCE) return undefined;
   const calls: ImportModelCall[] = [], stop = new AbortController();
   const entries = sourceEntries(working).map(({ ref, text, role, questionNumber }) => ({ ref, text, role, questionNumber }));
-  const plan = planReferenceFragments({ entries, source, sourceName, systemPrompt: REFERENCE_PLAN_PROMPT, credentials, signal: AbortSignal.any([signal, stop.signal]), observe: call => calls.push(call) });
+  // The first pass lays the whole paper out, so it reads the same standard as the agent that follows.
+  const plan = planReferenceFragments({ entries, source, sourceName,
+    systemPrompt: REFERENCE_PLAN_PROMPT + (input.splitScheme ? `\n\n${input.splitScheme.summary}` : ""),
+    credentials, signal: AbortSignal.any([signal, stop.signal]), observe: call => calls.push(call) });
   plan.catch(() => undefined); // Awaited only when used; an unused one may end by being stopped.
   return { source, entries, plan, calls, cancel: () => stop.abort() };
 }
@@ -516,7 +519,7 @@ export async function draftWithReferences(options: {
   signal.throwIfAborted();
   const agent = new Agent({
     initialState: { model: importReviewModel(credentials), thinkingLevel: credentials.reasoningEffort ?? "off", systemPrompt: REFERENCE_AGENT_PROMPT
-      + (input.splitRules ? `\n\n${splitRulesForPrompt(input.splitRules)}` : "")
+      + (input.splitRules ? `\n\n${input.splitScheme?.summary ?? splitRulesForPrompt(input.splitRules)}` : "")
       + (options.preview ? "\n组题完成后直接 finish，程序自动校验完整成品的实际渲染。仅当 finish 返回具体排版问题时，用 preview_document 查看有关页面；不逐题预览、不额外抽查。" : ""), tools },
     streamFn, toolExecution: "sequential",
     finishTurn: () => {

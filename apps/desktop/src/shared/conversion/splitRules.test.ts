@@ -12,6 +12,8 @@ describe("split rules", () => {
 
   it("lets custom prefixes win over built-in numeric anchors", () => {
     expect(questionStartAt("例3 如图", DEFAULT_SPLIT_RULES)).toBe("例3");
+    expect(questionStartAt("例3. 如图", DEFAULT_SPLIT_RULES)).toBe("例3");
+    expect(questionStartAt("例3、如图", DEFAULT_SPLIT_RULES)).toBe("例3");
     expect(questionStartAt("6. 已知", DEFAULT_SPLIT_RULES)).toBe("6");
     expect(questionStartAt("1.36 的平方根", DEFAULT_SPLIT_RULES)).toBeUndefined();
   });

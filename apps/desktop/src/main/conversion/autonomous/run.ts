@@ -345,14 +345,15 @@ async function runAutonomousImport(rootPath: string, input: PreparedImport, sign
   const hasRefs = (value: any): boolean => Boolean(value && typeof value === "object" && (typeof value.ref === "string" || Object.values(value).some(hasRefs)));
   const startedAt = new Date().toISOString();
   const systemPrompt = (proofreading ? AUTONOMOUS_PROOFREAD_PROMPT : AUTONOMOUS_IMPORT_PROMPT)
-    + (input.splitRules ? `\n\n${splitRulesForPrompt(input.splitRules)}` : "");
+    + (input.splitRules ? `\n\n${input.splitScheme?.summary ?? splitRulesForPrompt(input.splitRules)}` : "");
   await writeFile(path.join(cacheDirectory, "agent-system-prompt.md"), systemPrompt, { mode: 0o600 });
   const template = makeDocument(session.title, input, path.relative(session.root, session.sourceFile).split(path.sep).join("/"));
   template.provenance!.sources[0].fileName = session.sourceName;
   // Rasterizing the same immutable PDF can vary in a few antialiased pixels.
   // This is a resumable draft, not trusted recognition output: retain work for
   // the same source layout and re-inspect/review against the current pixels.
-  const inputFingerprint = hash(JSON.stringify([input.page, input.units], (key, value) => key === "dataUrl" ? undefined : value));
+  // A draft made under another scheme is a different draft: the same lines may be cut differently.
+  const inputFingerprint = hash(JSON.stringify([input.page, input.units, input.splitScheme?.digest ?? null], (key, value) => key === "dataUrl" ? undefined : value));
   const unitFingerprints = draftOnly && isReferenceImport(input) ? referenceUnitFingerprints(input) : undefined;
   const checkpoint = path.join(cacheDirectory, `${editableInput ? "proofread" : "document"}-${inputFingerprint}.json`);
   // Once this run has saved its progress, drafts kept for an earlier layout of the same source are no longer needed.

@@ -132,7 +132,9 @@ export function questionStartAt(text: string, rules?: SplitRules): string | unde
   const compiled = compileSplitRules(rules);
   if (isConfiguredNonQuestion(text, compiled)) return undefined;
   const custom = matchQuestionPrefix(text, compiled);
-  if (custom) return custom.number ? `${custom.label.replace(/\d+/g, "").trim()}${custom.number}` : custom.label;
+  // The matched marker already reads like the paper (`例1.`、`(1)`、`第1题`), so only its trailing
+  // punctuation is dropped; rebuilding it from a stripped prefix turned `例1.` into `例.1`.
+  if (custom) return custom.label.replace(/[ \t]*[.．、:：·]+$/, "").trim() || custom.label;
   return importPunctuatedQuestionStart(text);
 }
 

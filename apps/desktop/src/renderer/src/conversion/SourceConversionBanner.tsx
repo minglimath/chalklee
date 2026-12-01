@@ -156,7 +156,7 @@ export function SourceConversionBanner({ file, task, resultAvailable = true, dis
   const localSupported = isMarkdownKind(file.extension);
   const localBuiltIn = "不调用 AI，按“设置 → 通用 → 试题切割标记”中的规则切题；原文保持不变，生成一份新的 ChalkLee。";
   const localButtons = localSupported && (onLocalConvert || onEditRules) ? <>
-    {onEditRules ? <button type="button" disabled={disabled || submitting} onClick={onEditRules} title="打开自定义题目前缀、答案、解析和非试题内容的识别规则">切题规则</button> : null}
+    {onEditRules ? <button type="button" disabled={disabled || submitting} onClick={onEditRules} title="打开切题方案：什么开始一道题、什么不算题、题号怎么显示">切题方案</button> : null}
     {onLocalConvert ? <button type="button" disabled={disabled || submitting} title={localBuiltIn}
       onClick={() => void run(() => onLocalConvert(file.path))}>{submitting ? "正在处理" : "本地转换（规则）"}</button> : null}
   </> : null;

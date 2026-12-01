@@ -9,7 +9,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { closeHistory } from "@tiptap/pm/history";
 import { NodeSelection, Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { Bold, ChevronDown, Columns2, Ellipsis, FileDown, Highlighter, IndentDecrease, IndentIncrease, Italic, List, ListOrdered, ListPlus, Plus, Printer, Redo2, Save, Strikethrough, Subscript as SubscriptIcon, Superscript as SuperscriptIcon, Type, Underline as UnderlineIcon, Undo2, X } from "lucide-react";
+import { Bold, ChevronDown, Columns2, Ellipsis, FileDown, Highlighter, Images, IndentDecrease, IndentIncrease, Italic, List, ListOrdered, ListPlus, Plus, Printer, Redo2, Save, Strikethrough, Subscript as SubscriptIcon, Superscript as SuperscriptIcon, Type, Underline as UnderlineIcon, Undo2, X } from "lucide-react";
 import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { chalkLeeFrontPageCount, createChalkLeeArchive, compileChalkLeeDesignStyles, type ChalkLeeBoxStyle, pruneChalkLeeProvenance, openChalkLeeArchiveForEditing, validateChalkLeeSemantics, normalizeChalkLeeDocument, type EditableChalkLeeArchive, type ChalkLeeArchive, type ChalkLeeDocument, type ChalkLeePageAppearance, type ChalkLeeRootNode } from "@chalklee/format";
@@ -41,7 +41,7 @@ import { CHALKLEE_AUTO_SAVE_EVENT, readChalkLeeAutoSavePreference, writeChalkLee
 import { CHALKLEE_ACTIVE_QUESTION_EVENT, CHALKLEE_REVEAL_QUESTION_EVENT, findChalkLeeQuestionContext } from "./editorContext";
 import { useChalkLeeInspector } from "./inspectorContext";
 import { chalkLeeQuestionStats } from "../../../shared/document/questionStats";
-import { LOCAL_RULE_SOURCE_LABEL } from "../../../shared/conversion/localConvert";
+import { isLocalRuleSourceLabel, localRuleSchemeName } from "../../../shared/conversion/localConvert";
 import { trackChalkLeeQuestionSelection } from "./questionSelection";
 import { chalkLeePageSettingsTransaction, type ChalkLeePagePatch } from "./pageSettings";
 import { presentChalkLeePaper } from "./presentation";
@@ -99,6 +99,19 @@ import { chalkLeeOutputBuffer } from "../../../shared/document/outputBuffer";
 import { questionTemplateLabel, insertTopLevelContent, insertQuestionContent, chalkLeeBoxQuestionRange, insertContentsAt, topLevelInsertPosition, editorBlockInsertionDestination, captureEditorBlockInsertionBookmark, resolveEditorBlockInsertionBookmark, blockInsertionLocationLabel } from "./blockInsertion";
 import { setSelectedBlockStyle, isTextAligned, activeTextAlignment, alignmentLabel, alignmentIcon, normalizeToolbarColor, setTextAlignment, currentTextBlock, setTextStyleAttribute, activeListType, toggleSelectedListType, adjustSelectedBlockIndent } from "./textFormatting";
 import { type ChalkLeeImageData, chalkLeeImageFiles, readChalkLeeImageFile, cropChalkLeeImageBytes } from "./imageFiles";
+import { chalkLeeImageAt, chalkLeePictureSize, ChalkLeeImageRedrawContext, type ChalkLeeImageRedrawActions } from "./imageRedraw";
+import { sharpenChalkLeeImage } from "./imageSharpen";
+import { bytesFromBase64, pdfPagePng } from "../conversion/pdfRaster";
+import { BatchRedrawDialog, type BatchFigureRow, type BatchRedrawFailure, type BatchRedrawMode } from "./BatchRedrawDialog";
+import { chalkLeeFigures, figureEffectiveDpi, figureLooksSoft } from "./figureList";
+
+/** How the status bar knows to offer the folder where the LaTeX engine and its packages go. */
+const MISSING_ENGINE_NOTICE = "无法本地重绘（缺少本地引擎）";
+/** Local redrawing still asks the model to read the figure; a machine with no model service has to be told so. */
+const MISSING_MODEL_NOTICE = "无法本地重绘（缺少模型服务）";
+
+/** What one redraw did, in the terms the batch panel needs: done, or failed and why. */
+type RedrawOutcome = { ok: true } | { ok: false; reason: string; missing?: "engine" };
 
 interface ChalkLeeEditorProps {
   filePath: string;
@@ -597,8 +610,13 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
 
   const editorDoc = editor?.state.doc;
   const questionStats = useMemo(() => chalkLeeQuestionStats(editorDoc), [editorDoc]);
-  const localRecognized = useMemo(() => archive.document.provenance?.sources?.some(source => source.label === LOCAL_RULE_SOURCE_LABEL) ?? false,
+  // The label carries the scheme's name after the stem (`本地规则识别 · 数学试卷`), and archives written
+  // before schemes existed carry the bare stem, so both count as locally recognized.
+  const localSourceLabel = useMemo(() => archive.document.provenance?.sources
+    ?.find(source => isLocalRuleSourceLabel(source.label))?.label,
     [archive.document.provenance]);
+  const localRecognized = localSourceLabel !== undefined;
+  const localSchemeName = localRuleSchemeName(localSourceLabel);
   const questionContext = useMemo(() => active && editorDoc && selectedQuestionId
     ? findChalkLeeQuestionContext(editorDoc, selectedQuestionId) : null, [active, editorDoc, selectedQuestionId]);
   const questionId = questionContext?.id ?? null;
@@ -1472,6 +1490,184 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
     dom.addEventListener(CHALKLEE_CROP_IMAGE_EVENT, crop);
     return () => { dom.removeEventListener(CHALKLEE_REPLACE_IMAGE_EVENT, replace); dom.removeEventListener(CHALKLEE_CROP_IMAGE_EVENT, crop); };
   }, [cropImage, editor, replaceImageData]);
+
+  /** Clearing a picture up keeps its own lines: nothing is redrawn, so nothing about it can change. */
+  const sharpenPicture = useCallback(async (imageId: string) => {
+    if (!editor) return;
+    const target = chalkLeeImageAt(editor.state.doc, imageId);
+    const assetId = target ? String(target.node.attrs.assetId ?? "") : "";
+    const bytes = archiveRef.current.assets[assetId];
+    const descriptor = archiveRef.current.manifest.assets.find(asset => asset.id === assetId);
+    if (!target || !bytes || !descriptor) { setEditorNotice("找不到这张图片，请重新选择后再试"); return; }
+    setEditorNotice("正在清晰化图片…");
+    try {
+      const sharpened = await sharpenChalkLeeImage(bytes, descriptor.mediaType);
+      replaceImageData(imageId, sharpened, "已清晰化图片，大小和位置不变，可撤销");
+    } catch (error) {
+      setEditorNotice(errorMessage(error) || "清晰化失败，请重试。");
+    }
+  }, [editor, replaceImageData]);
+
+  /**
+   * Draw one picture again — as a vector the model writes, or as TikZ this machine compiles. The batch panel and the
+   * picture toolbar both come through here, so the two can never drift apart.
+   */
+  const redrawFigure = useCallback(async (imageId: string, mode: BatchRedrawMode, quiet = false): Promise<RedrawOutcome> => {
+    if (!editor) return { ok: false, reason: "编辑器还没有准备好。" };
+    const target = chalkLeeImageAt(editor.state.doc, imageId);
+    const assetId = target ? String(target.node.attrs.assetId ?? "") : "";
+    const bytes = archiveRef.current.assets[assetId];
+    const descriptor = archiveRef.current.manifest.assets.find(asset => asset.id === assetId);
+    if (!target || !bytes || !descriptor) return { ok: false, reason: "找不到这张图片，可能已被改动。" };
+    const size = await chalkLeePictureSize(bytes, descriptor.mediaType);
+    const request = { filePath, dataUrl: `data:${descriptor.mediaType};base64,${base64(bytes)}`, width: size.width, height: size.height };
+    if (mode === "vector") {
+      const result = await window.chalkLee.redrawImage(request);
+      if (!result.ok) return { ok: false, reason: result.reason };
+      const graphicType = editor.schema.nodes.graphic;
+      if (!graphicType) return { ok: false, reason: "当前文档不支持矢量图形。" };
+      const node = editor.state.doc.nodeAt(target.position);
+      // The reply arrives a minute later; the paper may have moved on in the meantime.
+      if (!node || node.attrs.id !== imageId) return { ok: false, reason: "这张图片已被改动，请重新选择后再试。" };
+      const widthPt = Number(node.attrs.widthPt) || 400;
+      const graphic = graphicType.create({
+        id: `graphic_${crypto.randomUUID()}`,
+        svg: result.svg,
+        widthPercent: Math.min(100, Math.max(10, Math.round(widthPt / 403 * 100))),
+        textAlign: node.attrs.textAlign ?? "center",
+        ...(node.attrs.alt ? { alt: node.attrs.alt } : {}),
+        ...(node.attrs.caption ? { caption: node.attrs.caption } : {})
+      });
+      editor.view.dispatch(editor.state.tr.replaceWith(target.position, target.position + node.nodeSize, graphic));
+      return { ok: true };
+    }
+    const result = await window.chalkLee.redrawImageLocally(request);
+    if (!result.ok) return { ok: false, reason: result.reason, ...(result.missingEngine ? { missing: "engine" as const } : {}) };
+    const png = await pdfPagePng(bytesFromBase64(result.pdf));
+    // A batch says nothing per picture: the panel already counts them, and twenty notices would be noise.
+    replaceImageData(imageId, { fileName: "重绘的插图", mediaType: "image/png", data: png },
+      quiet ? "" : `已换成 ${result.engine} 编译的图，大小位置不变，可撤销`);
+    return { ok: true };
+  }, [editor, filePath, replaceImageData]);
+
+  /** The model draws the figure again as a vector; the paper keeps it exactly where the picture stood. */
+  const redrawPicture = useCallback(async (imageId: string) => {
+    setEditorNotice("正在用 AI 重绘这张图，通常需要几十秒…");
+    try {
+      const outcome = await redrawFigure(imageId, "vector");
+      setEditorNotice(outcome.ok ? "已换成重绘的矢量图，大小位置不变，可撤销" : `重绘失败：${outcome.reason}`);
+    } catch (error) {
+      setEditorNotice(errorMessage(error) || "重绘失败，请重试。");
+    }
+  }, [redrawFigure]);
+
+  /**
+   * The model writes the figure as TikZ and this machine compiles it. A compiled figure is a page, so it comes back
+   * as a picture — the old one's place, and its size on the page, stay where they were.
+   */
+  const redrawPictureLocally = useCallback(async (imageId: string) => {
+    try {
+      // Both halves are checked here, before anything is spent: a machine that cannot compile should not wait a
+      // minute for a drawing, and one with no model service should hear about it at once. Nothing is switched to
+      // the model behind the teacher's back.
+      const readiness = await window.chalkLee.redrawEngine();
+      if (!readiness.installed) {
+        setEditorNotice(`${MISSING_ENGINE_NOTICE}：${readiness.notice}${readiness.modelReady ? "" : readiness.modelNotice}`);
+        return;
+      }
+      if (!readiness.modelReady) { setEditorNotice(`${MISSING_MODEL_NOTICE}：${readiness.modelNotice}`); return; }
+      setEditorNotice(readiness.cacheWarm || readiness.bundle
+        ? "正在用本机 LaTeX 重绘这张图…"
+        : "正在用本机 LaTeX 重绘这张图，首次需要下载 TeX 宏包，可能要几分钟…");
+      const outcome = await redrawFigure(imageId, "local");
+      if (!outcome.ok) {
+        // A missing engine is a setup problem, not a failure of the drawing: the notice keeps the paths named by the
+        // main process, and the status bar offers to open that folder.
+        setEditorNotice(`${outcome.missing === "engine" ? MISSING_ENGINE_NOTICE : "无法本地重绘"}：${outcome.reason}`);
+      }
+    } catch (error) {
+      setEditorNotice(errorMessage(error) || "本地重绘失败，请重试。");
+    }
+  }, [redrawFigure]);
+
+  const imageRedrawActions = useMemo<ChalkLeeImageRedrawActions | null>(
+    () => (editor ? {
+      sharpen: imageId => { void sharpenPicture(imageId); },
+      redraw: imageId => { void redrawPicture(imageId); },
+      redrawLocal: imageId => { void redrawPictureLocally(imageId); }
+    } : null),
+    [editor, sharpenPicture, redrawPicture, redrawPictureLocally]
+  );
+
+  const [batchRows, setBatchRows] = useState<BatchFigureRow[] | null>(null);
+  const [batchMode, setBatchMode] = useState<BatchRedrawMode>("vector");
+  const [batchSelected, setBatchSelected] = useState<string[]>([]);
+  const [batchFromSelection, setBatchFromSelection] = useState(false);
+  const aliveRef = useRef(true);
+  useEffect(() => { aliveRef.current = true; return () => { aliveRef.current = false; }; }, []);
+
+  /**
+   * Everything the batch panel needs, gathered once when it opens: each picture's own pixels are read here so the
+   * panel can say which ones look soft where they are printed, rather than by some rule of thumb about file size.
+   */
+  const readBatchRows = useCallback(async (): Promise<BatchFigureRow[]> => {
+    if (!editor) return [];
+    return Promise.all(chalkLeeFigures(editor.state.doc).map(async figure => {
+      const bytes = archiveRef.current.assets[figure.assetId];
+      const descriptor = archiveRef.current.manifest.assets.find(asset => asset.id === figure.assetId);
+      const pixel = bytes && descriptor ? await chalkLeePictureSize(bytes, descriptor.mediaType).catch(() => null) : null;
+      return {
+        id: figure.id, question: figure.question, widthPt: figure.widthPt,
+        pixelWidth: pixel?.width ?? null, pixelHeight: pixel?.height ?? null,
+        dpi: pixel ? figureEffectiveDpi(pixel.width, figure.widthPt) : null,
+        thumb: imageDisplayUrls.getAsset(figure.assetId) ?? null
+      } satisfies BatchFigureRow;
+    }));
+  }, [editor, imageDisplayUrls]);
+
+  const openBatchRedraw = useCallback(async () => {
+    if (!editor) return;
+    const rows = await readBatchRows();
+    // Pictures inside the teacher's own selection are the ones they already chose; with nothing selected, the soft
+    // ones, which is what makes a scanned paper worth working through in the first place.
+    const { from, to } = editor.state.selection;
+    const inRange = new Set<string>();
+    editor.state.doc.nodesBetween(from, to, node => {
+      if (node.type.name === "image" || node.type.name === "imageInline") inRange.add(String(node.attrs.id));
+    });
+    setBatchSelected(inRange.size ? [...inRange] : rows.filter(row => figureLooksSoft(row.dpi)).map(row => row.id));
+    setBatchFromSelection(inRange.size > 0);
+    setBatchRows(rows);
+    // Local drawing needs both halves; where either is missing the panel opens on the one that works.
+    const readiness = await window.chalkLee.redrawEngine().catch(() => null);
+    if (!readiness?.installed || !readiness.modelReady) setBatchMode("vector");
+  }, [editor, readBatchRows]);
+
+  /**
+   * Draws the chosen pictures one at a time, in page order. A failure never stops the run: the panel lists what went
+   * wrong and offers to try just those again. Nothing here is parallel — the model and the compiler both queue.
+   */
+  const runRedrawBatch = useCallback(async (ids: string[], mode: BatchRedrawMode,
+    step: (index: number, total: number) => void, cancelled: () => boolean): Promise<BatchRedrawFailure[]> => {
+    const failures: BatchRedrawFailure[] = [];
+    const rows = batchRows ?? [];
+    for (const [index, id] of ids.entries()) {
+      if (cancelled() || !aliveRef.current) break;
+      step(index, ids.length);
+      const question = rows.find(row => row.id === id)?.question ?? null;
+      try {
+        const outcome = await redrawFigure(id, mode, true);
+        if (!outcome.ok) failures.push({ id, question, reason: outcome.reason });
+      } catch (error) {
+        failures.push({ id, question, reason: errorMessage(error) || "重绘失败，请重试。" });
+      }
+      // Let the replaced picture paint, and the document settle, before the next one moves it.
+      await nextPaint();
+    }
+    // Sizes and thumbnails have changed under the panel; without this it would keep offering pictures already drawn.
+    if (aliveRef.current) await readBatchRows().then(fresh => { if (aliveRef.current) setBatchRows(fresh); }, () => undefined);
+    return failures;
+  }, [batchRows, readBatchRows, redrawFigure]);
 
   const exportPdf = useCallback(async (options: DocumentOutputOptions) => {
     if (!editor || exportingPdf || exportingDocx || printing) return;
@@ -2907,6 +3103,19 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
             </button>
           </div>
         ) : null}
+        <div className="chalklee-toolbar-group chalklee-toolbar-figures-group">
+          <i className="chalklee-toolbar-separator" aria-hidden="true" />
+          <button
+            type="button"
+            className="chalklee-toolbar-source-trigger"
+            title="一次挑几张图重绘：先列出全文的图，看清哪些印出来偏糊再决定"
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => void openBatchRedraw()}
+          >
+            <Images size={15} aria-hidden="true" />
+            <span>批量重绘</span>
+          </button>
+        </div>
         </div>
         <div id={overflowPanelId} className="chalklee-toolbar-overflow-panel" role="group" aria-label="更多编辑工具"
           hidden={!overflowMenuOpen || toolbarOverflowHidden.length === 0}
@@ -2915,11 +3124,18 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
         </div>
       </div> : null}
       {banner ?? null}
+      {batchRows ? <BatchRedrawDialog rows={batchRows} mode={batchMode} onModeChange={setBatchMode}
+        initialSelected={batchSelected} fromSelection={batchFromSelection}
+        onClose={() => setBatchRows(null)} run={runRedrawBatch} /> : null}
       {saveFailed || editorNotice ? <div className="chalklee-editor-status" data-state={saveFailed || noticeHasError ? "error" : "notice"} role="status" aria-live={saveFailed || noticeHasError ? "assertive" : "polite"} aria-atomic="true">
         <span className="chalklee-editor-status-dot" aria-hidden="true" />
         <span>{saveFailed ? saveMessage : editorNotice}</span>
         {saveFailed ? <button type="button" className="chalklee-status-retry" disabled={saving} onClick={() => void save("manual")}>重试保存</button>
-          : <button type="button" className="chalklee-status-dismiss" aria-label="关闭提示" onClick={() => setEditorNotice(null)}><X size={13} /></button>}
+          : <>
+            {editorNotice?.startsWith(MISSING_ENGINE_NOTICE) ? <button type="button" className="chalklee-status-retry"
+              onClick={() => void window.chalkLee.openRedrawTexFolder().catch(error => setEditorNotice(`无法打开目录：${errorMessage(error)}`))}>打开目录</button> : null}
+            <button type="button" className="chalklee-status-dismiss" aria-label="关闭提示" onClick={() => setEditorNotice(null)}><X size={13} /></button>
+          </>}
       </div> : null}
       {recognitionSuggestion ? (
         <div className="chalklee-recognition-prompt" role="status">
@@ -3013,11 +3229,13 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
                 <ChalkLeeQuestionWhiteboardBindingContext.Provider value={whiteboardBinding}>
                 <ChalkLeeQuestionAssistantBindingContext.Provider value={assistantBinding}>
                   <ChalkLeeImageAssistantBindingContext.Provider value={imageAssistantBinding}>
+                    <ChalkLeeImageRedrawContext.Provider value={imageRedrawActions}>
                     <ChalkLeeBoxStylePreviewContext.Provider value={boxStylePreview}>
                       <ChalkLeeImageDisplayContext.Provider value={imageDisplayUrls}>
                         <EditorContent className="chalklee-editor-surface" style={editorSurfaceStyle} editor={editor} />
                       </ChalkLeeImageDisplayContext.Provider>
                     </ChalkLeeBoxStylePreviewContext.Provider>
+                    </ChalkLeeImageRedrawContext.Provider>
                   </ChalkLeeImageAssistantBindingContext.Provider>
                 </ChalkLeeQuestionAssistantBindingContext.Provider>
                 </ChalkLeeQuestionWhiteboardBindingContext.Provider>
@@ -3053,7 +3271,9 @@ export const LoadedChalkLeeEditor = memo(function LoadedChalkLeeEditor({
         <span>有解析 <strong className="is-ok">{questionStats.withAnalysis}</strong></span>
         <span>无答案 <strong className={questionStats.withoutAnswer ? "is-warn" : undefined}>{questionStats.withoutAnswer}</strong></span>
         <span>无解析 <strong className={questionStats.withoutAnalysis ? "is-warn" : undefined}>{questionStats.withoutAnalysis}</strong></span>
-        {localRecognized ? <span className="chalklee-editor-question-stats-hint">已识别题目以交替底纹标出</span> : null}
+        {localRecognized ? <span className="chalklee-editor-question-stats-hint">{localSchemeName
+          ? `按方案「${localSchemeName}」识别，题目以交替底纹标出`
+          : "已识别题目以交替底纹标出"}</span> : null}
       </div> : null}
     </section>
   );

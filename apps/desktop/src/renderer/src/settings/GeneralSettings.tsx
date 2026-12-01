@@ -7,6 +7,7 @@ import {
 } from "../editor/latinFont";
 import { THEME_COLOR_OPTIONS, getThemeColorOption, getThemeVariant, type EffectiveAppearance, type ThemeColor, type ThemeMode } from "../theme/themes";
 import { SettingsGroup, SettingsPageHeader, SettingsRow } from "./settingsControls";
+import { SplitSchemesSettings } from "./SplitSchemesSettings";
 import { SplitRulesSettings } from "./SplitRulesSettings";
 
 export interface AppearanceControls {
@@ -71,6 +72,7 @@ export function GeneralSettings({ appearance }: { appearance: AppearanceControls
           onChange={value => setChalkLeeLatinFont(value as ChalkLeeLatinFont)} />
       </SettingsRow>
     </SettingsGroup>
+    <SplitSchemesSettings />
     <SplitRulesSettings />
   </div>;
 }

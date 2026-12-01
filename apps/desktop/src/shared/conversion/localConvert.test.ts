@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertMarkdownToBlocks } from "./localConvert";
+import { convertMarkdownToBlocks, isLocalRuleSourceLabel, localRuleSchemeName, localRuleSourceLabel } from "./localConvert";
 import { DEFAULT_SPLIT_RULES, normalizeSplitRules } from "./splitRules";
 
 const lectureRules = normalizeSplitRules({
@@ -58,5 +58,36 @@ describe("local Markdown conversion", () => {
     expect(result.questionCount).toBe(0);
     expect(result.warnings.join("")).toContain("没有按当前规则识别到题目");
     expect(result.blocks.some(block => block.type === "paragraph" && block.text.includes("随便一段文字"))).toBe(true);
+  });
+});
+
+describe("local rule provenance labels", () => {
+  it("names the scheme a conversion ran with", () => {
+    expect(localRuleSourceLabel("数学试卷")).toBe("本地规则识别 · 数学试卷");
+    expect(localRuleSourceLabel("  ")).toBe("本地规则识别");
+    expect(localRuleSourceLabel()).toBe("本地规则识别");
+  });
+
+  it("recognizes the bare stem and the stem plus a scheme, which the editor styles questions by", () => {
+    expect(isLocalRuleSourceLabel("本地规则识别")).toBe(true);
+    expect(isLocalRuleSourceLabel("本地规则识别 · 数学试卷")).toBe(true);
+    expect(isLocalRuleSourceLabel("本地规则识别2")).toBe(false);
+    expect(isLocalRuleSourceLabel("ChalkLee AI")).toBe(false);
+    expect(isLocalRuleSourceLabel(undefined)).toBe(false);
+  });
+
+  it("reads the scheme name back out of the label", () => {
+    expect(localRuleSchemeName("本地规则识别 · 数学试卷")).toBe("数学试卷");
+    expect(localRuleSchemeName("本地规则识别")).toBeUndefined();
+    expect(localRuleSchemeName("本地规则识别 · ")).toBeUndefined();
+    expect(localRuleSchemeName("ChalkLee AI")).toBeUndefined();
+  });
+
+  it("round-trips every label it writes", () => {
+    for (const name of ["通用讲义", "数学试卷", "英语试卷", "小学口算"]) {
+      const label = localRuleSourceLabel(name);
+      expect(isLocalRuleSourceLabel(label)).toBe(true);
+      expect(localRuleSchemeName(label)).toBe(name);
+    }
   });
 });
