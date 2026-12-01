@@ -1135,9 +1135,13 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
     if (workspace) setExpanded(current => new Set([...current, ...(findWorkspaceDirectoryTrail(workspace.root, file.path) ?? [])]));
     openFile(file);
     const scheme = result.schemeName ? `，按方案「${result.schemeName}」` : "";
-    notify(result.questionCount
+    const summary = result.questionCount
       ? `本地转换完成${scheme}，识别到 ${result.questionCount} 道题。`
-      : `本地转换完成${scheme}，但没有识别到题目：${result.warnings[0] ?? "请检查切题方案。"}`);
+      : `本地转换完成${scheme}，但没有识别到题目。`;
+    // A recognition warning is the difference between a paper that needs a glance and one that needs its scheme
+    // fixed, so it is said even when the conversion itself worked.
+    const warning = result.warnings[0] ? `${result.warnings[0]}${result.warnings.length > 1 ? `（另有 ${result.warnings.length - 1} 条提示）` : ""}` : "";
+    notify(warning ? `${summary}${warning}` : summary);
   }
 
   /** Picking a scheme for a conversion also makes it the one the next conversions use. */

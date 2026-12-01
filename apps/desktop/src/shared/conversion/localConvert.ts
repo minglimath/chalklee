@@ -69,6 +69,11 @@ export interface LocalConversionResult {
 
 const TABLE_SEPARATOR = /^\s*\|?\s*:?-{1,}:?\s*(?:\|\s*:?-{1,}:?\s*)+\|?\s*$/;
 const OPTION_LINE = /^\s*([A-H])[.．、:：)）]\s*(.+)$/;
+/**
+ * A line that reads like the start of a question the rules did not claim — `（2）求…`, `二、…`, `3：…`. It is put
+ * back at the head of the question that its options turn out to belong to.
+ */
+const UNCLAIMED_START = /^\s*(?:[（(]\s*(?:\d{1,3}|[一二三四五六七八九十]{1,3})\s*[)）]|[一二三四五六七八九十]{1,3}\s*[、．.]\s|\d{1,3}\s*[：:])/;
 
 function tableRow(line: string): string[] {
   return line.trim().replace(/^\||\|$/g, "").split("|").map(cell => cell.trim());
@@ -129,6 +134,24 @@ export function convertMarkdownToBlocks(text: string, rules?: SplitRules): Local
     current = undefined;
     region = "stem";
   };
+  /**
+   * Options begin again while a question is open: the source's next question start went unread, so its options would
+   * otherwise pile into the question before it — two options labelled A in one question, which the document's own
+   * check refuses, failing the whole conversion over a recognition slip. The new question takes no number, because
+   * the source gave none we could read, and takes the line just above the options when that line looks like its start.
+   */
+  const startAnother = () => {
+    const draft = current!;
+    const written = region === "answer" ? draft.answer : region === "analysis" ? draft.analysis : draft.stem;
+    // The line that opened this run is the new question's stem, not the tail of the answer above it: take it back.
+    const head = written.at(-1);
+    const moved = head && UNCLAIMED_START.test(head) ? written.pop() : undefined;
+    flush();
+    current = { number: "", stem: moved ? [moved] : [], options: [], answer: [], analysis: [] };
+    region = "stem";
+    questionCount++;
+    warnings.add("有一道题里出现了第二组选项，说明下一题的题号没有被识别；已把它切成单独的一道题。若切错了，请在“设置 → 通用 → 切题方案”里调整题目前缀。");
+  };
   const add = (block: LocalBlock) => { flush(); blocks.push(block); };
   const put = (value: string) => {
     if (!value) return;
@@ -186,9 +209,14 @@ export function convertMarkdownToBlocks(text: string, rules?: SplitRules): Local
       continue;
     }
 
-    const option = current && region === "stem" ? line.match(OPTION_LINE) : undefined;
+    const option = current ? line.match(OPTION_LINE) : undefined;
     if (current && option) {
-      current.options.push({ label: option[1], content: [option[2].trim()] });
+      // A label already used, or a fresh run starting at A behind an answered question, means these options belong
+      // to another question. A question without options keeps whatever an analysis line beginning with "A." says.
+      const another = current.options.some(existing => existing.label === option[1])
+        || (option[1] === "A" && current.options.length > 0);
+      if (another) startAnother();
+      current!.options.push({ label: option[1], content: [option[2].trim()] });
       continue;
     }
 

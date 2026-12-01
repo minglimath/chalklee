@@ -59,6 +59,68 @@ describe("local Markdown conversion", () => {
     expect(result.warnings.join("")).toContain("没有按当前规则识别到题目");
     expect(result.blocks.some(block => block.type === "paragraph" && block.text.includes("随便一段文字"))).toBe(true);
   });
+
+  it("gives a second run of options its own question instead of two options labelled A", () => {
+    // `（1）` is a sub-question in most papers, so no rule claims it as a start; its options would otherwise pile into
+    // the question above, and two options labelled A fail the document's own check and lose the whole conversion.
+    const result = convertMarkdownToBlocks([
+      "1. 甲题（  ）",
+      "A．一",
+      "B．二",
+      "C．三",
+      "D．四",
+      "（1）乙题（  ）",
+      "A．甲",
+      "B．乙",
+      "C．丙",
+      "D．丁"
+    ].join("\n"));
+    const questions = result.blocks.filter(block => block.type === "question") as Array<Extract<typeof result.blocks[number], { type: "question" }>>;
+    expect(questions).toHaveLength(2);
+    for (const question of questions) {
+      const labels = (question.options ?? []).map(option => option.label);
+      expect(new Set(labels).size).toBe(labels.length);
+    }
+    // The line above the second run is that question's stem, and the paper gave it no number we could read.
+    expect(questions[1].stem).toEqual(["（1）乙题（  ）"]);
+    expect(questions[1].options?.map(option => option.content[0])).toEqual(["甲", "乙", "丙", "丁"]);
+    expect(questions[1].number).toBe("");
+    expect(result.warnings.join("")).toContain("切题方案");
+  });
+
+  it("does not let a question's options run past its answer into the next one", () => {
+    const result = convertMarkdownToBlocks([
+      "1. 甲题（  ）",
+      "A．一",
+      "B．二",
+      "【答案】A",
+      "2：乙题（  ）",
+      "A．甲",
+      "B．乙",
+      "【答案】B"
+    ].join("\n"));
+    const questions = result.blocks.filter(block => block.type === "question") as Array<Extract<typeof result.blocks[number], { type: "question" }>>;
+    expect(questions).toHaveLength(2);
+    expect(questions[0].answer).toEqual(["A"]);
+    expect(questions[1].options?.map(option => option.label)).toEqual(["A", "B"]);
+    expect(questions[1].answer).toEqual(["B"]);
+  });
+
+  it("keeps one question's options together when nothing suggests another question", () => {
+    const result = convertMarkdownToBlocks([
+      "1. 甲题（  ）",
+      "A．一",
+      "B．二",
+      "C．三",
+      "D．四",
+      "【答案】C",
+      "解析：A．只是干扰项，B、D 也不对。"
+    ].join("\n"));
+    const question = result.blocks.find(block => block.type === "question") as Extract<typeof result.blocks[number], { type: "question" }>;
+    expect(question.options?.map(option => option.label)).toEqual(["A", "B", "C", "D"]);
+    expect(question.analysis?.join("")).toContain("A．只是干扰项");
+    expect(result.warnings).toEqual([]);
+  });
 });
 
 describe("local rule provenance labels", () => {

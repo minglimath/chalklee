@@ -1559,7 +1559,12 @@ function registerIpc(): void {
       }
     };
 
-    const archive = await validatedImportArchive(document, assets);
+    // A structure the rules got wrong is not a damaged source file, and losing the whole conversion over it is worse
+    // than saying which setting to look at.
+    const archive = await validatedImportArchive(document, assets).catch((error: unknown) => {
+      const reason = (error instanceof Error ? error.message : "本地转换失败").replace(/[。；;]\s*$/, "");
+      throw new Error(`${reason}。这多半是切题方案与实际写法不一致（题号、答案标记），不是原稿损坏；可在“设置 → 通用 → 切题方案”里调整后重试，原稿没有被改动。`);
+    });
     const requested = `${base}（本地规则）`;
     let name = workspaceEntryName(requested, "chalklee");
     for (let attempt = 0; attempt < 1000; attempt++) {
