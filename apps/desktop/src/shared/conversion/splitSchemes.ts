@@ -170,8 +170,8 @@ export function schemeDigest(scheme: RuleScheme): string {
 }
 
 /** One character standing for a regex suffix, so the example reads like the printed marker. */
-function sampleSuffix(value: string): string {
-  if (!value.startsWith("re:")) return value;
+function sampleSuffix(value: string | undefined): string {
+  if (!value || !value.startsWith("re:")) return value ?? "";
   const body = value.slice(3);
   const characterClass = body.match(/^\^?\[([^\]]*)\]/);
   if (characterClass) return characterClass[1].replace(/\\/g, "").charAt(0);
@@ -196,6 +196,11 @@ export function ruleSummary(rule: RuleEntry): string {
   if (rule.when?.notHeading) parts.push("不是章节标题时才算");
   if (rule.when?.inAnswerRegion) parts.push("只在答案区内生效");
   if (rule.until?.length) parts.push(`遇到${rule.until.map(item => UNTIL_LABELS[item]).join("、")}即结束`);
+  // These decide what actually matches, and the AI reads the same sentence: leaving them out made a rule
+  // that tolerates `1. 例1` read as an exact `例1` to the model.
+  if (rule.ignoreSpace) parts.push("标记内的空格可有可无");
+  if (rule.ignorePrefixNoise) parts.push("标记前的项目号可有可无（如「1. 例1」也算）");
+  if (rule.number === "letter" && rule.caseSensitive) parts.push("字母区分大小写");
   return parts.join("，");
 }
 
@@ -212,6 +217,8 @@ export function describeScheme(scheme: RuleScheme): string {
     }
   }
   if (lines.length === 1) lines.push("（这个方案没有启用任何规则，按程序内置的判断整理。）");
+  // A note is how a requirement no rule can express still reaches the agent: "页脚不算题" has no field.
+  if (scheme.note) lines.push(`备注：${scheme.note}`);
   return lines.join("\n");
 }
 

@@ -50,6 +50,15 @@ describe("source conversion banner", () => {
     expect(callbacks.onStart).not.toHaveBeenCalled();
   });
 
+  it("offers the described-rules route before converting, for a scan that has no text to cut yet", async () => {
+    const callbacks = { ...handlers(), onDraftRules: vi.fn() };
+    render(undefined, callbacks);
+    expect(labels()).toEqual(["按描述切题", "交给外部 AI 应用", "用 ChalkLee AI 转换"]);
+    await act(async () => button("按描述切题")!.click());
+    expect(callbacks.onDraftRules).toHaveBeenCalled();
+    expect(callbacks.onStart).not.toHaveBeenCalled();
+  });
+
   it("offers both conversion methods for a DOC original and starts the selected file", async () => {
     const doc = { ...file, extension: "doc" as const, path: "/w/旧试卷.DOC", name: "旧试卷.DOC" };
     const callbacks = render(undefined, handlers(), doc);

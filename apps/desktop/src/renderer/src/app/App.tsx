@@ -3,7 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { flushSync } from "react-dom";
 import { createChalkLeeArchive, openChalkLeeArchiveForEditing } from "@chalklee/format";
 import type { WorkspaceFileNode, WorkspaceNode, WorkspaceSnapshot, WorkspaceFileClipboard, WorkspaceFileMutation, WriteDocumentResult, DesktopDocumentOpenRequest } from "../../../shared/contracts";
-import { SPLIT_SCHEMES_CHANGED_EVENT, type SplitSchemeSet } from "../../../shared/conversion/splitSchemes";
+import { SPLIT_SCHEMES_CHANGED_EVENT, type RuleScheme, type SplitSchemeSet } from "../../../shared/conversion/splitSchemes";
 import { IconTooltipLayer } from "../ui/IconTooltipLayer";
 import { DocumentFileIcon } from "../ui/DocumentFileIcon";
 import { useTabReorder } from "./useTabReorder";
@@ -46,6 +46,7 @@ import { hasUnseenAppUpdate, type AppUpdateState } from "../../../shared/setting
 import { useImportHistory } from "../conversion/useImportHistory";
 import { ConversionTasksPanel, ConversionTasksToggle, useConversionTasks } from "../conversion/ConversionTasks";
 import { externalConnectionOf, SourceConversionBanner } from "../conversion/SourceConversionBanner";
+import { RuleDraftDialog } from "../conversion/RuleDraftDialog";
 import { ProofreadBanner, proofreadTaskFor } from "../conversion/ProofreadBanner";
 import { ConversionUnfinishedBanner, unfinishedConversionFor } from "../conversion/ConversionUnfinishedBanner";
 import { SourceCaptureOverlay } from "../conversion/SourceCaptureOverlay";
@@ -250,6 +251,9 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
   const [batchConversion, setBatchConversion] = useState<{ targets: ConversionTargets; model?: string; schemeId?: string } | null>(null);
   // The workspace's切题方案: the conversion menu offers them, conversions run with the active one.
   const [schemes, setSchemes] = useState<SplitSchemeSet | null>(null);
+  // Rules described in one sentence: the dialog proposes a scheme, and nothing is saved until the teacher confirms.
+  // The file is kept here, because the entry is reachable from a tree item that is not the open tab.
+  const [draftingRules, setDraftingRules] = useState<{ path: string; modifiedAt?: number } | null>(null);
   // The latest organisation in this workspace, by the assistant or an external agent, until undone, dismissed or a file is handled by hand.
   const [organizeNotice, setOrganizeNotice] = useState<OrganizeRecord | null>(null);
   const conversionTasks = useConversionTasks(workspace?.root.path, message => notify(message), (finished, all) => {
@@ -1149,6 +1153,22 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
     const api = window.chalkLee;
     if (typeof api.activateSplitScheme !== "function") return;
     void api.activateSplitScheme(id).then(setSchemes).catch(error => notify(errorMessage(error)));
+  }
+
+  /** A scheme the teacher just approved: saved under its name, made current, then used for this conversion. */
+  async function convertWithDraftedScheme(scheme: RuleScheme) {
+    const target = draftingRules;
+    const base = schemes ?? await window.chalkLee.getSplitSchemes();
+    const saved = await window.chalkLee.saveSplitSchemes({
+      ...base, activeSchemeId: scheme.id,
+      schemes: [...base.schemes.filter(item => item.id !== scheme.id), scheme]
+    });
+    // Saving drops rules that cannot match anything; a scheme that lost all of them is not worth converting with.
+    if (!saved.schemes.some(item => item.id === scheme.id)) throw new Error("这套规则没能保存，请返回修改后再试。");
+    setSchemes(saved);
+    window.dispatchEvent(new Event(SPLIT_SCHEMES_CHANGED_EVENT));
+    setDraftingRules(null);
+    if (target) await startConversion({ sourcePath: target.path, expectedModifiedAt: target.modifiedAt, priority: true, ruleSchemeId: scheme.id });
   }
 
   /** The original's own tab, which its finished ChalkLee takes over; one with unsaved edits keeps its place. */
@@ -2073,6 +2093,7 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
       count: node => conversionTargets(node, conversionTasks).start.length,
       onConvert: (node, schemeId) => { if (schemeId) rememberScheme(schemeId); convertTargets(conversionTargets(node, conversionTasks), schemeId); },
       onLocalConvert: (node, schemeId) => { if (schemeId) rememberScheme(schemeId); void convertLocally(node.path, schemeId).catch(error => notify(errorMessage(error))); },
+      onDraftRules: node => { if (!conversionModel) { setSettingsPage("ai"); return; } setDraftingRules({ path: node.path, modifiedAt: node.modifiedAt }); },
       schemes: schemes?.schemes.map(scheme => ({ id: scheme.id, name: scheme.name })),
       activeSchemeId: schemes?.activeSchemeId,
       onEditSchemes: () => { setSettingsAnchor("general-split-schemes"); setSettingsPage("general"); },
@@ -2762,6 +2783,7 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
                   disabled={activeTab.loading || !activeTab.content || activeTab.stale || activeTab.missing} conversionModel={conversionModel} conversionModelId={conversionModelId}
                   onSetUpAgent={() => setSettingsPage("mcp")} onChooseModel={() => setSettingsPage("ai")}
                   onStart={startConversion} onLocalConvert={path => convertLocally(path)} onEditRules={() => { setSettingsAnchor("general-split-schemes"); setSettingsPage("general"); }}
+                  onDraftRules={() => { if (!conversionModel) { setSettingsPage("ai"); return; } setDraftingRules({ path: activeTab.file.path, modifiedAt: activeTab.loadedModifiedAt ?? activeTab.file.modifiedAt }); }}
                   onResume={resumeConversion} onStop={id => window.chalkLee.stopConversion(id)} onOpenResult={task => void openConversionTask(task, "result")}
                   onProofread={proofreadConversion} onSkipProofread={skipProofread}
                   onOpenDocument={documentPath => { const file = workspaceIndex.byPath.get(documentPath); if (file) openFile(file); else notify("找不到转换后的文档，请刷新目录后重试"); }}
@@ -2970,6 +2992,8 @@ export function App({ documentOnly = false }: { documentOnly?: boolean }) {
           onColor: color => setThemePreference(current => ({ ...current, color }))
         }}
         onClose={() => { setSettingsPage(null); setSettingsAnchor(undefined); setSettingsAiSection(undefined); setSettingsConversionGuide(false); setAiSettingsRevision(value => value + 1); }} /> : null}
+      {draftingRules ? <RuleDraftDialog key={draftingRules.path} sourcePath={draftingRules.path} currentScheme={schemes?.schemes.find(item => item.id === schemes.activeSchemeId)}
+        onClose={() => setDraftingRules(null)} onConfirmed={convertWithDraftedScheme} /> : null}
       {whiteboardEntry ? (
         <Suspense fallback={<LoadingState label="正在打开讲解白板…" />}>
           <WhiteboardOverlay

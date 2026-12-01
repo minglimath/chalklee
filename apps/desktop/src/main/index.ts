@@ -4,6 +4,7 @@ import { createChalkLeeMarkdown } from "../shared/document/mdExport";
 import { createEmptyChalkLeeDocument } from "../shared/document/newDocument";
 import { DEFAULT_SPLIT_RULES, normalizeSplitRules } from "../shared/conversion/splitRules";
 import { createSchemeBundle, defaultSchemeSet, importIntoSchemeSet, readSchemeBundle, schemeFromSplitRules } from "../shared/conversion/splitSchemes";
+import { parseSchemeDraft, SCHEME_DESCRIPTION_CHARS, SCHEME_DRAFT_PROMPT, clipSample, schemeDraftInput, type SchemeDraft, type SchemeDraftRequest } from "../shared/conversion/schemeDraft";
 import { convertMarkdownToBlocks, localRuleSourceLabel } from "../shared/conversion/localConvert";
 import { applyPictureTokens, LOCAL_PICTURE_LIMIT, markdownPictureRefs, pictureDownloads, pictureToken, replacePictureRefs, type MarkdownPictureRef, type ResolvedPicture } from "../shared/conversion/markdownPictures";
 import { validatedImportArchive } from "../shared/conversion/importDocument";
@@ -1634,6 +1635,26 @@ function registerIpc(): void {
     const merged = importIntoSchemeSet(await readSchemeSet(root), read.schemes);
     const set = await writeSchemeSet(root, merged.set);
     return { canceled: false, set, names: merged.names, skipped: read.skipped } as const;
+  });
+  // A sentence and a few sample lines in, a scheme out — proposed only: saving is the teacher's decision.
+  handleDesktop("split-schemes:draft", async (_event, request: SchemeDraftRequest): Promise<SchemeDraft> => {
+    if (!workspaceRoot) throw new Error("尚未打开工作区。");
+    const description = typeof request?.description === "string" ? request.description.trim().slice(0, SCHEME_DESCRIPTION_CHARS) : "";
+    const sample = typeof request?.sample === "string" ? request.sample : "";
+    if (!description && !sample.trim()) throw new Error("先写一句切题要求，或贴几行原稿作样例。");
+    const credentials = await getAiCredentials("conversion");
+    const current = request.ruleSchemeId ? (await resolveScheme(workspaceRoot, request.ruleSchemeId)).scheme : undefined;
+    const reply = await runImportAgent(credentials, schemeDraftInput({ description, sample, current }), [],
+      AbortSignal.timeout(150_000), SCHEME_DRAFT_PROMPT, undefined, "rule-scheme", "json");
+    return parseSchemeDraft(reply, { description: description || "按样例生成", now: new Date() });
+  });
+  // A Markdown original has text before conversion, so the dialog can start from what the paper actually prints.
+  // A PDF does not (and a scan certainly does not), which is why an empty answer is normal rather than an error.
+  handleDesktop("split-schemes:sample", async (_event, sourcePath: string): Promise<string> => {
+    if (!workspaceRoot || typeof sourcePath !== "string" || !/\.(md|markdown)$/i.test(sourcePath)) return "";
+    const root = path.resolve(workspaceRoot), file = path.resolve(sourcePath);
+    if (file !== root && !file.startsWith(root + path.sep)) return "";
+    try { return clipSample(readMarkdownSource(await readFile(file))); } catch { return ""; }
   });
   // The JSON editor shows, and writes, what conversions actually run with.
   handleDesktop("split-rules:get", async () => workspaceRoot ? (await resolveScheme(workspaceRoot)).rules : DEFAULT_SPLIT_RULES);

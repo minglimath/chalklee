@@ -1,8 +1,8 @@
-import { Copy, FilePlus2, Plus, FolderOpen, FolderPlus, Link, RefreshCw, FileInput, FileOutput, FileSearch, FileX, Undo2, Scissors, ClipboardPaste, Files, Pencil, Trash2, FolderRoot } from "lucide-react";
+import { Copy, FilePlus2, Plus, FolderOpen, FolderPlus, Link, RefreshCw, FileInput, FileOutput, FileSearch, FileX, Undo2, Scissors, ClipboardPaste, Files, Pencil, Trash2, FolderRoot, Sparkles } from "lucide-react";
 import type { WorkspaceDirectoryNode, WorkspaceFileNode, WorkspaceNode, WorkspaceFileClipboard } from "../../../shared/contracts";
 import type { WorkspaceCreationKind } from "../../../shared/workspace/names";
 import { workspaceOriginalsOf } from "../../../shared/workspace/paths";
-import { canSkipConversion, isMarkdownKind } from "../../../shared/document/kinds";
+import { canSkipConversion, isConvertibleKind, isMarkdownKind } from "../../../shared/document/kinds";
 import type { AppContextMenuItem } from "../ui/AppContextMenu";
 import { workspaceCreationDirectory } from "./creation";
 import { canPasteWorkspaceEntry } from "./mutations";
@@ -42,6 +42,8 @@ export interface WorkspaceTreeConversion {
   onConvert(node: WorkspaceNode, schemeId?: string): void;
   /** Local rule-based conversion of a single Markdown original, without AI. */
   onLocalConvert?(file: WorkspaceFileNode, schemeId?: string): void;
+  /** Describes the cutting standard in one sentence; the rules it derives are saved as a scheme. */
+  onDraftRules?(file: WorkspaceFileNode): void;
   /** The切题方案 offered under the conversion items, the active one marked. */
   schemes?: readonly { id: string; name: string }[];
   activeSchemeId?: string;
@@ -99,6 +101,11 @@ export function workspaceContextMenuItems({ root, node, canManage = true, naming
     contextItems.push({ value: "convert-local", label: "本地转换（自定义规则）", icon: <FileOutput size={14} />,
       disabled: editing, submenu: schemeMenu(schemeId => conversion.onLocalConvert!(node, schemeId)),
       onSelect: () => conversion.onLocalConvert!(node) });
+  }
+  // A scan has no text to paste as a sample, but a Markdown one does; both can have their rules described in words.
+  if (canManage && node.kind === "file" && isConvertibleKind(node.extension) && conversion?.onDraftRules) {
+    contextItems.push({ value: "convert-draft-rules", label: "按描述切题…", icon: <Sparkles size={14} />,
+      disabled: editing, onSelect: () => conversion.onDraftRules!(node) });
   }
   // An original without a ChalkLee can be kept for reading, like a textbook, and brought back later.
   if (canManage && conversion?.onSetNeeded && node.kind === "file" && canSkipConversion(node.extension) && !node.convertedTo?.length && !node.earlierConversions?.length) {

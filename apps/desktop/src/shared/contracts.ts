@@ -1,6 +1,7 @@
 import type { AiSettings, ImportHistory, ImportProgress, ImportResult, PreparedImport } from "./conversion/types";
 import type { SplitRules } from "./conversion/splitRules";
 import type { SplitSchemeSet } from "./conversion/splitSchemes";
+import type { SchemeDraft, SchemeDraftRequest } from "./conversion/schemeDraft";
 import type { AiReasoning, AiServiceDraft, AiServicesView, AiServiceTestResult } from "./settings/aiProviders";
 import type { SearchConfigDraft, SearchSettingsView, SearchConnectionTest } from "./settings/webSearch";
 import type { OcrConfigDraft, OcrConnectionTest, OcrKeyField, OcrSettingsView } from "./settings/ocr";
@@ -482,6 +483,10 @@ export interface ChalkLeeDesktopApi {
   getSplitSchemes(): Promise<SplitSchemeSet>;
   saveSplitSchemes(set: SplitSchemeSet): Promise<SplitSchemeSet>;
   activateSplitScheme(id: string): Promise<SplitSchemeSet>;
+  /** One sentence plus a few sample lines: the model proposes a scheme, nothing is saved until the teacher agrees. */
+  draftSplitScheme(request: SchemeDraftRequest): Promise<SchemeDraft>;
+  /** The first lines of a Markdown original, to start the rule dialog from what the paper actually prints. */
+  readSplitSample(sourcePath: string): Promise<string>;
   /** Saves one scheme as a small JSON file the teacher can share. */
   exportSplitScheme(schemeId?: string): Promise<ExportSplitSchemeResult>;
   /** Adds the schemes in such a file to this workspace, naming collisions as copies. */

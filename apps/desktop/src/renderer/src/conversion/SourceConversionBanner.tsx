@@ -24,7 +24,7 @@ export const externalConnectionOf = (view: Pick<McpSettingsView, "enabled" | "er
  * Two ways to convert, told apart by who does the work: "用 ChalkLee AI 转换" runs the built-in conversion on the model from
  * settings, "交给 WorkBuddy" copies an instruction for the person's own AI app, which converts through ChalkLee MCP.
  */
-export function SourceConversionBanner({ file, task, resultAvailable = true, disabled, conversionModel, conversionModelId, onStart, onLocalConvert, onEditRules, onResume, onStop, onProofread, onSkipProofread, onOpenResult, onOpenDocument, onCheckConnection, onCopyInstruction, onEnableConnection, onSetUpAgent, onChooseModel, onSetConversionNeeded }: {
+export function SourceConversionBanner({ file, task, resultAvailable = true, disabled, conversionModel, conversionModelId, onStart, onLocalConvert, onEditRules, onDraftRules, onResume, onStop, onProofread, onSkipProofread, onOpenResult, onOpenDocument, onCheckConnection, onCopyInstruction, onEnableConnection, onSetUpAgent, onChooseModel, onSetConversionNeeded }: {
   file: WorkspaceFileNode; task?: ConversionTask; disabled: boolean;
   /** From a workspace scan after this task ended; history alone does not prove its result is usable. */
   resultAvailable?: boolean;
@@ -36,6 +36,8 @@ export function SourceConversionBanner({ file, task, resultAvailable = true, dis
   /** Markdown only: converts with the workspace's editable rules, without calling a model. */
   onLocalConvert?(sourcePath: string): Promise<void>;
   onEditRules?(): void;
+  /** Describes the cutting standard in one sentence, and converts with the rules the model derives from it. */
+  onDraftRules?(): void;
   onResume(id: string): Promise<void>;
   onStop(id: string): Promise<void>;
   /** Proofreads the finished first draft against the original, or keeps it as it is. */
@@ -200,6 +202,10 @@ export function SourceConversionBanner({ file, task, resultAvailable = true, dis
             onClick={() => mark(true)}>需要转换</button> : null
         : <>
           {localButtons}
+          {/* Rules are the one thing a conversion cannot guess: offer the sentence before the conversion itself. */}
+          {onDraftRules ? <button type="button" className="is-quiet" disabled={disabled || submitting}
+            title="用一句话说明怎么切题、贴几行原稿，AI 整理成规则；确认切得对以后按它转换，规则会保存成方案供以后选用"
+            onClick={onDraftRules}>按描述切题</button> : null}
           {onSetConversionNeeded && !task && canSkipConversion(file.extension) ? <button type="button" className="is-quiet" disabled={disabled || submitting} title="课本等只用来阅读的原稿：不计入待转换的原稿，也不参加批量转换；以后仍可转换"
             onClick={() => mark(false)}>不需要转换</button> : null}
           <button ref={handOffRef} type="button" disabled={disabled || submitting} aria-haspopup="dialog" aria-expanded={prompt ? true : undefined}

@@ -84,6 +84,14 @@ describe("schemes", () => {
     expect(text).toContain("题号按原样印出");
     expect(text).toContain("遇到下一道题、答案即结束");
     expect(text).not.toContain("【答案】");
+    // The note is the only place a requirement with no rule can live, so the agent has to hear it.
+    expect(text).toContain(`备注：${DEFAULT_SCHEMES[0].note}`);
+  });
+
+  it("tells the AI what a rule tolerates, not just what it matches", () => {
+    const text = describeScheme(schemeWith([entry({ prefix: "例", ignoreSpace: true, ignorePrefixNoise: true })]));
+    expect(text).toContain("标记内的空格可有可无");
+    expect(text).toContain("标记前的项目号可有可无");
   });
 
   it("changes its digest only when a rule changes what it matches", () => {

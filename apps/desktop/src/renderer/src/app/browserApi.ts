@@ -95,6 +95,7 @@ export function installBrowserApi() {
     exportChalkLeePdf: request => invoke("chalklee:export-pdf", request), exportChalkLeeDocx: request => invoke("chalklee:export-docx", request),
     exportChalkLeeMd: request => invoke("chalklee:export-md", request), getSplitRules: () => invoke("split-rules:get"), saveSplitRules: rules => invoke("split-rules:save", rules),
     getSplitSchemes: () => invoke("split-schemes:list"), saveSplitSchemes: set => invoke("split-schemes:save", set), activateSplitScheme: id => invoke("split-schemes:activate", id),
+    draftSplitScheme: request => invoke("split-schemes:draft", request), readSplitSample: sourcePath => invoke("split-schemes:sample", sourcePath),
     exportSplitScheme: schemeId => invoke("split-schemes:export", schemeId), importSplitSchemes: () => invoke("split-schemes:import"),
     readWhiteboard: (filePath, documentId, questionId) => invoke("whiteboard:read", filePath, documentId, questionId),
     writeWhiteboard: (filePath, data) => invoke("whiteboard:write", filePath, data),
