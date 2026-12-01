@@ -6,6 +6,7 @@ import {
   useChalkLeeChineseFont, useChalkLeeLatinFont, type ChalkLeeChineseFont, type ChalkLeeLatinFont
 } from "../editor/latinFont";
 import { THEME_COLOR_OPTIONS, getThemeColorOption, getThemeVariant, type EffectiveAppearance, type ThemeColor, type ThemeMode } from "../theme/themes";
+import { RedrawEngineSettings } from "./RedrawEngineSettings";
 import { SettingsGroup, SettingsPageHeader, SettingsRow } from "./settingsControls";
 import { SplitSchemesSettings } from "./SplitSchemesSettings";
 import { SplitRulesSettings } from "./SplitRulesSettings";
@@ -72,6 +73,7 @@ export function GeneralSettings({ appearance }: { appearance: AppearanceControls
           onChange={value => setChalkLeeLatinFont(value as ChalkLeeLatinFont)} />
       </SettingsRow>
     </SettingsGroup>
+    <RedrawEngineSettings />
     <SplitSchemesSettings />
     <SplitRulesSettings />
   </div>;

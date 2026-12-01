@@ -59,6 +59,7 @@ export function installBrowserApi() {
     fetchRemoteImage: async () => ({ ok: false, reason: "浏览器编辑器中不能下载网络图片。" }),
     redrawImage: desktopOnly,
     redrawEngine: desktopOnly,
+    checkRedrawEngine: desktopOnly,
     redrawImageLocally: desktopOnly,
     openRedrawTexFolder: desktopOnly,
     // The browser asks before leaving a page with unsaved edits by itself.

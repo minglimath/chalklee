@@ -1216,3 +1216,6 @@
   font-size: var(--cm-font-size-small);
   cursor: pointer;
 }
+
+/* A self-check that passed reads as an answer, not as another grey note under the row. */
+.settings-check-ok { color: var(--cm-ui-success); }

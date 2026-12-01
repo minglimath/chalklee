@@ -60,7 +60,9 @@ export function engineCandidates(config: RedrawEngineConfig, root: string, folde
 /** Where downloaded packages may already be, most specific first. */
 export function cacheCandidates(config: RedrawEngineConfig, root: string, folder: string, env: NodeJS.ProcessEnv = process.env): string[] {
   const configured = config.cache?.trim();
-  const localAppData = env.LOCALAPPDATA;
+  const localAppData = env.LOCALAPPDATA?.trim();
+  const home = env.HOME?.trim();
+  const xdg = env.XDG_CACHE_HOME?.trim();
   return [
     ...(configured ? [configured] : []),
     path.join(folder, "cache"),
@@ -68,8 +70,14 @@ export function cacheCandidates(config: RedrawEngineConfig, root: string, folder
     ...(env.TECTONIC_CACHE_DIR?.trim() ? [env.TECTONIC_CACHE_DIR.trim()] : []),
     path.join(root, "cache"),
     // What tectonic itself uses when nothing is configured: the same folder, so a machine that has ever compiled
-    // already works offline.
-    ...(localAppData ? [path.join(localAppData, "Tectonic"), path.join(localAppData, "Tectonic", "Cache")] : [])
+    // already works offline. Since 0.15 that is `TectonicProject/Tectonic/cache` on Windows, and the platform cache
+    // folder elsewhere — the older `Tectonic` names stay because an earlier version may still have left one behind.
+    ...(localAppData ? [
+      path.join(localAppData, "TectonicProject", "Tectonic", "cache"),
+      path.join(localAppData, "Tectonic"), path.join(localAppData, "Tectonic", "Cache")
+    ] : []),
+    ...(xdg ? [path.join(xdg, "Tectonic")] : []),
+    ...(home ? [path.join(home, "Library", "Caches", "Tectonic"), path.join(home, ".cache", "Tectonic")] : [])
   ];
 }
 

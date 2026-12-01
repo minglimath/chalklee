@@ -37,9 +37,14 @@ describe("where downloaded TeX packages may already be", () => {
   });
 
   it("counts what tectonic itself would use, so a machine that compiled before needs no configuration", () => {
-    const found = cacheCandidates({}, root, folder, { LOCALAPPDATA: "/roaming" } as NodeJS.ProcessEnv);
+    const found = cacheCandidates({}, root, folder, { LOCALAPPDATA: "/roaming", HOME: "/home/tea", XDG_CACHE_HOME: "/xdg" } as NodeJS.ProcessEnv);
+    // Since tectonic 0.15 this is where a Windows machine that has compiled really keeps its packages.
+    expect(found).toContain(path.join("/roaming", "TectonicProject", "Tectonic", "cache"));
     expect(found).toContain(path.join("/roaming", "Tectonic"));
     expect(found).toContain(path.join("/roaming", "Tectonic", "Cache"));
+    expect(found).toContain(path.join("/xdg", "Tectonic"));
+    expect(found).toContain(path.join("/home/tea", "Library", "Caches", "Tectonic"));
+    expect(found).toContain(path.join("/home/tea", ".cache", "Tectonic"));
   });
 
   it("takes a bundle from the configuration or from the folder the notice names", () => {

@@ -304,6 +304,26 @@ export type LocalRedrawResult =
   | { ok: true; pdf: string; engine: string }
   | { ok: false; reason: string; missingEngine?: boolean };
 
+/**
+ * The result of compiling a sample figure with no model involved: whether local redrawing can work on this machine
+ * at all. Asked for in advance, so a missing package is found here rather than by the first real figure.
+ */
+export interface RedrawEngineCheck {
+  ok: boolean;
+  /** Which part failed; null when it passed. */
+  failure: "no-engine" | "network" | "missing-resource" | "compile" | "timeout" | "cancelled" | null;
+  /** One paragraph the teacher can act on. */
+  message: string;
+  /** How long the sample took; the first one downloads packages. */
+  seconds: number;
+  /** The engine that compiled it, for the record. */
+  engine: string;
+  /** The size of the page it produced, so an empty compile is not taken for success. */
+  bytes: number;
+  /** The packages a figure needs are on this machine now, so the next compile starts without downloading. */
+  cacheWarm: boolean;
+}
+
 export interface ChalkLeeDesktopApi {
   platform: string;
   /** Present only on Windows. */
@@ -349,6 +369,8 @@ export interface ChalkLeeDesktopApi {
   redrawImage(request: ImageRedrawRequest): Promise<ImageRedrawResult>;
   /** Whether this machine has a LaTeX engine, asked before a local redraw so the answer can be a notice, not a failure. */
   redrawEngine(): Promise<RedrawEngineStatus>;
+  /** Compiles a sample figure here, without the model, to prove local redrawing really works before it is needed. */
+  checkRedrawEngine(): Promise<RedrawEngineCheck>;
   /** Draws a picture again with LaTeX here: TikZ from the model, compiled on this machine, returned as one page. */
   redrawImageLocally(request: ImageRedrawRequest): Promise<LocalRedrawResult>;
   /** Opens the folder where the engine and the TeX packages go, creating it so there is somewhere to put them. */

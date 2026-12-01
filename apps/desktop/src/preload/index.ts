@@ -71,6 +71,7 @@ const api: ChalkLeeDesktopApi = {
   fetchRemoteImage: url => ipcRenderer.invoke("remote-image:fetch", url),
   redrawImage: request => ipcRenderer.invoke("image:redraw", request),
   redrawEngine: () => ipcRenderer.invoke("image:redraw-engine"),
+  checkRedrawEngine: () => ipcRenderer.invoke("image:redraw-engine-check"),
   redrawImageLocally: request => ipcRenderer.invoke("image:redraw-local", request),
   openRedrawTexFolder: () => ipcRenderer.invoke("image:redraw-tex-folder"),
   getAiSettings: () => ipcRenderer.invoke("ai:settings"),

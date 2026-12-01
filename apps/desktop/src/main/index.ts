@@ -14,6 +14,7 @@ import { writeSplitRules } from "./workspace/splitRules";
 import { downloadRemoteImage } from "./workspace/remoteImages";
 import { redrawPictureAsSvg, redrawRequest } from "./conversion/redrawFigure";
 import { redrawPictureLocally } from "./conversion/localRedraw";
+import { checkRedrawEngine } from "./conversion/engineCheck";
 import { openRedrawTexFolder, redrawEngineStatus } from "./conversion/redrawEngine";
 import { TikzCompileError } from "./conversion/tikzCompiler";
 import { activateScheme, readSchemeSet, resolveScheme, writeSchemeSet } from "./workspace/splitSchemes";
@@ -630,6 +631,12 @@ function registerAssistantIpc(): void {
   ipcMain.handle("image:redraw-tex-folder", async event => {
     fromWindow(event);
     await openRedrawTexFolder();
+  });
+  // Compiles a sample figure with no model involved, so a missing package or font shows up here rather than in the
+  // middle of a redraw the teacher has already paid the model to read.
+  ipcMain.handle("image:redraw-engine-check", async event => {
+    fromWindow(event);
+    return checkRedrawEngine();
   });
   // A converted document's web-address pictures are read here: the conversion window cannot read another origin.
   ipcMain.handle("remote-image:fetch", async (event, value: unknown) => {
