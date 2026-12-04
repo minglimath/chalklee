@@ -68,6 +68,11 @@ export function AboutSettings({ info, loadError, logoSrc, update, onUpdate }: {
       .catch(cause => setUpdateActionError(settingsErrorMessage(cause)));
   };
 
+  const openProject = () => {
+    setUpdateActionError("");
+    window.chalkLee.openProjectHome().catch(cause => setUpdateActionError(settingsErrorMessage(cause)));
+  };
+
   const openDownload = (target: "installer" | "release") => {
     setUpdateActionError("");
     window.chalkLee.openAppUpdateDownload(target).catch(cause => setUpdateActionError(settingsErrorMessage(cause)));
@@ -96,6 +101,9 @@ export function AboutSettings({ info, loadError, logoSrc, update, onUpdate }: {
             <button type="button" className="settings-secondary" disabled={checking} onClick={checkUpdate}>
               {checking ? <LoaderCircle size={13} className="settings-spin" aria-hidden="true" /> : <RefreshCw size={13} aria-hidden="true" />}
               {checking ? "正在检查…" : "检查更新"}
+            </button>
+            <button type="button" className="settings-secondary" onClick={openProject}>
+              <ExternalLink size={13} aria-hidden="true" />项目地址
             </button>
           </div>
         </SettingsRow>

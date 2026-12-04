@@ -42,7 +42,7 @@ import { openWorkspaceArchiveValidationCache } from "./workspace/archiveValidati
 import { setOriginalConversionNeeded } from "./workspace/conversionMarks";
 import { deleteAiService, draftAiCredentials, getAiCredentials, getAiSettings, listAiModels, listAiServices, revealAiKey, saveAiService, selectAiModel, setAiReasoning, setConversionRequirements, setConversionTags } from "./settings/ai";
 import { defaultBridgeDataDirectory, mcpLaunchConfig, readAppPreferences, updateAppPreferences } from "./settings/preferences";
-import { AppUpdateService } from "./settings/updates";
+import { AppUpdateService, UPDATE_REPOSITORY } from "./settings/updates";
 import type { AboutInfo, McpSettingsView } from "../shared/settings/app";
 import { aiProviderPreset, type AiReasoning, type AiServiceDraft, type AiServiceTestResult } from "../shared/settings/aiProviders";
 import type { ImportCredentials } from "./conversion/model";
@@ -855,6 +855,11 @@ function registerSettingsIpc(): void {
     fromWindow(event);
     const error = await shell.openPath(licensePath());
     if (error) throw new Error(`无法打开许可证：${error}`);
+  });
+  // 项目地址：固定指向上游开源仓库，不接受调用方传入的地址。
+  ipcMain.handle("settings:open-project-home", async event => {
+    fromWindow(event);
+    await shell.openExternal(`https://github.com/${UPDATE_REPOSITORY}`);
   });
   ipcMain.handle("settings:copy-text", (event, text: unknown) => {
     fromWindow(event);
